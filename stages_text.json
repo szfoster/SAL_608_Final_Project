@@ -236,5 +236,18 @@
     }
    ]
   }
+    {
+   "key": "appendix",
+   "n": "A",
+   "title": "Appendix: checks on the result",
+   "question": "How far can the result be trusted, and how do we know a revision didn't change it?",
+   "produces": "Sample-size checks, a feasibility robustness test, the app export, and a fingerprint of key results.",
+   "body": [
+    {"p": "Sample size. The tracking covers ten games. This section checks whether those games are typical of the season, re-estimates the result dropping one game at a time, shows how the uncertainty would shrink with more games, tests whether teams differ beyond their shot mix, and works out how many games it would take to tell teams apart."},
+    {"p": "Robustness. Stage 5 drops two kinds of doubtful option: rim catches with two or more defenders within 4 ft, and teammates right next to the shooter. This section counts how many misallocations found without the rules rested on such an option, then re-runs Stage 5 with each rule on its own and refits the season extension each time."},
+    {"p": "Export for this app. Saves what the page needs so the browser can re-run Stage 5 itself. The export checks that the browser reproduces R's numbers."},
+    {"p": "Fingerprint. About 70 key numbers from every stage in one table. A clean-up must leave every one unchanged, and a method change shows exactly which ones move."}
+   ]
+  }
  ]
 }
