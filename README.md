@@ -202,3 +202,24 @@ panel is an R-side edit only:
   simulator's shots. If `rosters$teamName` doesn't match the aggregate names, the
   simulator falls back to the roster name and that team's page link is skipped.
 - **`value`** is expected points per attempt, shrunk toward the league rate.
+
+
+## Data and attribution
+
+This project uses **SkillCorner's open data for the Liga Endesa ACB 2025/26 season**:
+broadcast tracking and event data for 10 games, plus season aggregates for every team
+and player. Data © SkillCorner, used with thanks.
+
+- SkillCorner Open Data: https://skillcorner.github.io/opendata/
+- SkillCorner: https://skillcorner.com
+
+The data is not redistributed here. This repository contains only the analysis code and
+derived results (`data.js`, written by `export_bundle.R`). To reproduce the analysis,
+download the data from SkillCorner and point `ROOT` in `SAL_608_Final_Project.Rmd` at it.
+
+Team standings (wins, losses, points for and against) are not SkillCorner data. They were
+entered by hand from the published 2025/26 regular-season table and match
+Basketball-Reference's Liga ACB 2025-26 standings.
+
+This is an academic project (SAL 608, Syracuse University) and is not affiliated with or
+endorsed by SkillCorner or the ACB.
