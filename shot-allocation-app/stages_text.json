@@ -1,0 +1,240 @@
+{
+ "_comment": "Narrative for the How it works walkthrough. Single source of truth — read by both export_bundle.R and scripts/make_fixture.py. Edit the prose here; nothing else needs to change. Body blocks are {\"p\": \"...\"} for a paragraph and {\"ul\": [...]} for a list.",
+ "stages": [
+  {
+   "n": 0,
+   "key": "stage0",
+   "title": "Characterize the tracking data",
+   "question": "What is actually in the 25 fps feed, and can it be trusted?",
+   "produces": "The pass speed and release times every later stage uses.",
+   "body": [
+    {
+     "p": "Count live frames, check whether their indices match the event tables' startFrame, clarify what isDetected and predError mean, and measure pass times by distance and release times by how the shot was created."
+    },
+    {
+     "p": "No analysis happens here, but this stage sets the timing the rest relies on: the ball's median speed on passes longer than 10 ft, the median catch-and-shoot release, and the median time a player needs to create his own shot off the dribble. Later claims about whether a pass could have arrived rest on these measured times rather than an assumption."
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "key": "stage1",
+   "title": "Build true shot value",
+   "question": "What is a shot actually worth, beyond the points it scores?",
+   "produces": "One value per zone, replacing raw points per shot.",
+   "body": [
+    {
+     "p": "Three components are estimated separately, validated against the season aggregates where possible:"
+    },
+    {
+     "ul": [
+      "Field points — the points the attempt itself returns.",
+      "Foul-draw probability × free-throw value — what the trip to the line is worth.",
+      "Miss probability × offensive-rebound probability × continuation value — what a miss returns when the possession survives."
+     ]
+    },
+    {
+     "p": "The output is one number per shot, replacing raw PPS. A missed shot that the offense rebounds is not worth zero, and a shot that draws a foul is worth more than the field goal it failed to produce."
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "key": "stage2",
+   "title": "Build the player-zone price",
+   "question": "What is a shot from this spot worth in this player's hands?",
+   "produces": "A lookup table: player × floor location → expected value.",
+   "body": [
+    {
+     "p": "Season efficiency by player and zone, taken from the aggregates, with shrinkage from hierarchical models that account for volume and playing time. A player with nine corner threes does not get credited with the efficiency those nine imply."
+    },
+    {
+     "p": "The output is deliberately a lookup table: given a player and a floor location, what is the expected value of a shot from there. Validation is a sanity check that it reproduces known-good shooters."
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "key": "stage3",
+   "title": "Build the contest adjustment",
+   "question": "How much does the nearest defender change that value?",
+   "produces": "Adjusted expected value as a function of base price and defender distance.",
+   "body": [
+    {
+     "p": "Converts base player-zone EV and defender distance into adjusted EV."
+    },
+    {
+     "p": "This is the weakest link in the chain. The season aggregates never combine contest and zone, so the adjustment has to be fit on the 10 tracking games alone. Because that dataset is small, this stage is built on a stated set of assumptions and its sensitivity to them is tested rather than assumed away."
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "key": "stage4",
+   "title": "Build feasibility",
+   "question": "Could the pass have actually arrived?",
+   "produces": "A weight between 0 and 1 per teammate, per shot instant.",
+   "body": [
+    {
+     "p": "How reachable each teammate is, as a function of pass distance, lane obstruction, and clock remaining — calibrated on the pass durations measured in Stage 0 rather than on an assumed pass speed."
+    },
+    {
+     "p": "A teammate's shot value alone does not make him a viable option. A teammate standing in the restricted area with a defender on him and another in the passing lane may have a higher expected value from that spot than any of his three teammates, but a pass to him is unlikely to arrive cleanly, and passes like it are rarely attempted."
+    },
+    {
+     "p": "The model therefore discounts every alternative by the probability that the pass would fail, and excludes alternatives whose coverage or passing lane falls outside the range of passes a player actually makes."
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "key": "stage5",
+   "title": "Assemble the shot-level comparison",
+   "question": "Was a better option available at the moment of release?",
+   "produces": "Three numbers per shot: the level, the loss, and the probability a better option existed.",
+   "body": [
+    {
+     "p": "For every shot: the adjusted value of the shot taken, against the adjusted and feasibility-weighted value of the four alternatives. The alternatives are the shooter's teammates, each graded on location, shooting efficiency from that location, and the likelihood a pass could conceivably reach them."
+    },
+    {
+     "p": "Each teammate's option is valued by what receivers in that spot, with that much space, typically do — either shooting or continuing the possession — and the shooter's own option to hold the ball is included alongside them. Two kinds of option are left out: a teammate right next to the shooter, where the pass is the same shot, and a rim catch with two or more defenders close by."
+    },
+    {
+     "p": "The best option is then corrected for the inflation that comes from picking the maximum of several uncertain estimates. Taking the highest of four noisy numbers overstates the best one, and that bias is removed rather than left in."
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "key": "stage6",
+   "title": "Classify possession regimes",
+   "question": "Was this a bad decision, a close call, or a defense that removed every option?",
+   "produces": "Every shot assigned to one of four regimes.",
+   "body": [
+    {
+     "p": "Each shot is classified on two quantities from Stage 5: the probability that a better option existed, and the level — the value of the best shot available on the possession, which is whichever is larger of the shot taken and the best teammate option. If the shot taken was worth 1.05 points and the best teammate's was worth 1.20, the level is 1.20."
+    },
+    {
+     "ul": [
+      "Misallocation — the probability a better option existed exceeds 90%.",
+      "Close call — the probability falls between 50% and 90%, so an alternative was more likely better than not.",
+      "Forced resolution — the probability is 50% or below and the best available shot was worth less than continuing the possession. The defense removed every good option.",
+      "Good resolution — the probability is 50% or below and a good shot was available and taken."
+     ]
+    },
+    {
+     "p": "The distinction that matters is between a team that keeps taking the wrong shot and a team whose opponents keep leaving it no choice. Those call for different fixes."
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "key": "stage7",
+   "title": "Diagnose where value is lost",
+   "question": "Is this a play-design problem or a decision problem?",
+   "produces": "Loss broken down by situation, by player type, and by where in the possession it originates.",
+   "body": [
+    {
+     "p": "Where misallocation occurs. Rates and lost possession value are broken down by shot zone, how the shot was created, the contest level, and the shot clock — then cross-classified by the shot taken against the option missed, to surface recurring situations such as a contested lane shot with a teammate open in the corner."
+    },
+    {
+     "p": "Who gets overlooked. Each player is classified by his season shot profile as interior, perimeter, mixed or low volume, based on the share of his attempts at the rim and in the lane. The share of overlooked options in each group is compared with that group's share of all feasible teammates."
+    },
+    {
+     "p": "Where in the possession it starts. For each shot, the touches data show whether the better option had been involved earlier in the same chance:"
+    },
+    {
+     "ul": [
+      "Never involved — the better option did not touch the ball before the shot.",
+      "Passed to the shooter — the better option made the pass that set up the shot.",
+      "Touched it earlier — the better option had the ball at some point, but someone else made the final pass."
+     ]
+    },
+    {
+     "p": "If the better option was uninvolved far more often in misallocations than in good resolutions, the problem starts in how the possession was run. If the shares are similar, the breakdown is in the final read before the shot. That is the difference between a film session and a practice plan."
+    },
+    {
+     "p": "Each misallocation is also labelled by period, clock, shooter, shot, contest, the better option and the values involved, so it can be pulled up on film. Robustness checks compare rim alternatives against real rim catches for coverage, and measure teammate coverage half a second and one second before release."
+    }
+   ]
+  },
+  {
+   "n": "7B",
+   "key": "stage7b",
+   "title": "Self-preference",
+   "question": "Do players act as if their own shot is worth more than a teammate's, and does that rise with usage?",
+   "produces": "A usage premium in points per SD of usage, tested three ways.",
+   "body": [
+    {
+     "p": "Every shot and every completed half-court pass is a decision: shoot, or give the ball to a teammate. For each one, the options are the player's own shot from where he stands and each teammate's option, valued with the same rules as Stage 5. Shots and passes are built from the tracking frames with the same code, so both kinds of decision are measured the same way."
+    },
+    {
+     "p": "The level of a player's own hypothetical shot is not reliably priced at pass moments: shots players decline are worse than the shots they take, so the absolute premium is not identified. Own-shot terms by zone absorb that bias. The test is whether the premium rises with usage, which compares players under the same valuation. A conditional logit over each decision's options turns the usage coefficient into points: the extra value a player acts as if his own shot carries, per standard deviation of usage."
+    },
+    {
+     "ul": [
+      "Standard errors clustered by decision maker, since usage varies across players, not decisions.",
+      "Usage measured without the ten games, so the same shots are not on both sides.",
+      "Selfishness or underpricing: if high-usage players' shots outperform their modeled values, part of the premium is the model underpricing them. A usage term in the contest model is then tested out of sample, fit on nine games and scored on the tenth."
+     ]
+    }
+   ]
+  },
+  {
+   "n": "7C",
+   "key": "stage7c",
+   "title": "Four economic tests",
+   "question": "Is misallocation correct late-game play, hot-hand behaviour, a shot-clock effect, or options the shooter could not see?",
+   "produces": "Four tests of why flagged misallocations happen, and the calibration check behind the option values.",
+   "body": [
+    {
+     "p": "Each test asks a different question about why misallocation happens. They run after Stage 7B, since the shot-clock test uses its decision data."
+    },
+    {
+     "ul": [
+      "Expected points against win probability. Late in close games, maximizing expected points and maximizing the chance of winning can differ, so some flagged misallocations may be correct play. The definitions of late and close are varied rather than fixed.",
+      "Hot hand. After makes, players are known to attempt harder shots. The sharper question: after a make, do they also pass up better teammates more often?",
+      "Optimal stopping. The value of keeping the ball falls as the shot clock runs down, so a rational player's bar for shooting should fall with it. The own-shot shift is estimated by clock bin and compared with how far the continuation value actually falls over the same bins.",
+      "Visibility. At release a shooter faces the basket, so an option more than 90 degrees from the line to the basket is behind him or to his side. If overlooked options sit there more often than other teammates do, part of misallocation is not seeing the option; if not, it is seeing it and choosing otherwise."
+     ]
+    },
+    {
+     "p": "On the clock test, a shift close to the rational shift means players' thresholds fall about as much as they should. A much larger shift late means they lower the bar too far."
+    },
+    {
+     "p": "The calibration check explains a modeling choice from Stage 5. Valuing a receiver's option by its best action, the larger of his shot value and the value of continuing, overstates it. Weighting the two by how often receivers actually shoot matches what those possessions produced."
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "key": "stage8",
+   "title": "Actionable output",
+   "question": "What is this worth over a season, and what would fixing it change?",
+   "produces": "Season-wide allocation-loss estimates, reallocation gains, standings counterfactuals, season scenarios, and where cutting a player's volume stops paying.",
+   "body": [
+    {
+     "p": "Season extension. An additive model of shot-level loss, fit on the categories the season aggregates report, validated by leaving one game out, then applied to every team's season counts. This is what carries the 10-game tracking result to all 18 teams."
+    },
+    {
+     "p": "Equimarginal tests. Whether shot volume reflects player value once circularity in volume-based prices is removed, and how much of the available benefit from reallocating shots within each zone a team actually captures."
+    },
+    {
+     "p": "Optimizer. Reallocating each team's shots by marginal value, accounting for diminishing returns and usage caps, while either fixing zone totals or keeping them inside observed league-profile ranges."
+    },
+    {
+     "p": "Standings counterfactuals. What better allocation would have meant for wins, playoff seeding, and home-court advantage."
+    },
+    {
+     "p": "Season scenarios keep two kinds of uncertainty separate: sampling (which ten games were observed, from the game bootstrap) and modeling (how much the estimate moves under the Stage 7 robustness choices). Each is scaled to the season with the same ratio as the season extension."
+    },
+    {
+     "p": "Where cutting a player's volume stops paying. The who-shoots optimizer moves shots between teammates until no further move gains value, with each player's efficiency declining as his volume rises (kappa). Where it stops is the breakpoint: the volume at which a player's next shot is worth exactly what his teammates' next shot would be worth. Cutting below it loses value, because the teammates absorbing the shots get worse as they take more."
+    },
+    {
+     "p": "The Impact tab runs the optimizer and the standings projection live, for any team, decline and usage cap, alongside the equimarginal tests and the rank simulation."
+    }
+   ]
+  }
+ ]
+}

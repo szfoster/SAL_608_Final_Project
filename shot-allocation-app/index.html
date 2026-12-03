@@ -1,0 +1,2768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shot Allocation</title>
+<style>
+/* ============================================================ tokens */
+:root{
+  --bg:#FBFAF8; --surface:#FFFFFF; --surface-2:#F4F2EE;
+  --ink:#1B2430; --muted:#5F6B7A; --line:#E4E1DB;
+  --accent:#1668A8; --accent-soft:#EEF4FA; --accent-line:#C4DAEC;
+  --warn-bg:#FDF4E6; --warn-line:#E7C98A; --warn-ink:#7A5312;
+  --s1:#EEF4FA; --s2:#D5E5F2; --s3:#B4D0E8; --s4:#8CB7DA; --s5:#5E98C6;
+  --radius:10px;
+  --serif:ui-serif,Georgia,"Iowan Old Style","Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --shadow:0 1px 2px rgba(27,36,48,.05),0 8px 24px -16px rgba(27,36,48,.18);
+  /* compare series: validated, CVD-safe, paired with marker shapes */
+  --k1:#1668A8; --k2:#C2410C; --k3:#0B8F63;
+  /* regimes: validated; Good is neutral by design */
+  --rg-mis:#B3401F; --rg-close:#C27F03; --rg-forced:#1668A8; --rg-good:#A3ABB5;
+  /* court */
+  --wood:#E9D3AE; --wood-2:#E1C597; --wood-grain:rgba(122,84,40,.07); --wood-line:#9C7A52;
+  --c-shooter:#B3401F; --c-option:#0A7A54; --c-off:#1F3550; --c-def:#6B5A45; --c-halo:#E9D3AE;
+  /* status */
+  --ok:#0A7A54; --ok-bg:#E8F4EE; --ok-line:#B7DCC8; --bad:#A33A1B; --bad-bg:#FBEDE7; --bad-line:#EBC1B2;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181D; --surface:#1B2027; --surface-2:#222932;
+    --ink:#E8EAED; --muted:#98A2AF; --line:#2A313A;
+    --accent:#4E9BDC; --accent-soft:#1A2733; --accent-line:#2D4458;
+    --warn-bg:#2A2416; --warn-line:#5C4A1E; --warn-ink:#E3C480;
+    --s1:#1D2A36; --s2:#22394B; --s3:#2A4C66; --s4:#345F82; --s5:#4178A3;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.7);
+    --k1:#5BA3DE; --k2:#DE7A2E; --k3:#2FA87C;
+    --rg-mis:#E0607A; --rg-close:#B9963E; --rg-forced:#4F9BDC; --rg-good:#59626D;
+    --wood:#3A2F25; --wood-2:#42352A; --wood-grain:rgba(255,226,180,.035); --wood-line:#9C8466;
+    --c-shooter:#E2724A; --c-option:#33AE7E; --c-off:#E6DCCB; --c-def:#B8A58C; --c-halo:#3A2F25;
+    --ok:#33AE7E; --ok-bg:#16271F; --ok-line:#24503C; --bad:#E2724A; --bad-bg:#2C1C16; --bad-line:#5A3326;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181D; --surface:#1B2027; --surface-2:#222932;
+  --ink:#E8EAED; --muted:#98A2AF; --line:#2A313A;
+  --accent:#4E9BDC; --accent-soft:#1A2733; --accent-line:#2D4458;
+  --warn-bg:#2A2416; --warn-line:#5C4A1E; --warn-ink:#E3C480;
+  --s1:#1D2A36; --s2:#22394B; --s3:#2A4C66; --s4:#345F82; --s5:#4178A3;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.7);
+  --k1:#5BA3DE; --k2:#DE7A2E; --k3:#2FA87C;
+  --rg-mis:#E0607A; --rg-close:#B9963E; --rg-forced:#4F9BDC; --rg-good:#59626D;
+  --wood:#3A2F25; --wood-2:#42352A; --wood-grain:rgba(255,226,180,.035); --wood-line:#9C8466;
+  --c-shooter:#E2724A; --c-option:#33AE7E; --c-off:#E6DCCB; --c-def:#B8A58C; --c-halo:#3A2F25;
+  --ok:#33AE7E; --ok-bg:#16271F; --ok-line:#24503C; --bad:#E2724A; --bad-bg:#2C1C16; --bad-line:#5A3326;
+}
+
+/* ============================================================ base */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--sans);
+  font-size:15px; line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{margin:0; font-weight:600; letter-spacing:-.011em}
+a{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none !important}
+
+/* ============================================================ splash */
+#splash{
+  min-height:100dvh; display:flex; align-items:center; justify-content:center;
+  padding:48px 16px;
+}
+.splash-inner{max-width:620px; width:100%; text-align:center}
+.eyebrow{
+  font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:22px;
+}
+.splash-title{
+  font-family:var(--serif); font-weight:500; letter-spacing:-.02em;
+  font-size:clamp(40px,9vw,68px); line-height:1.04; margin:0 0 18px;
+}
+.splash-sub{
+  font-size:17px; color:var(--muted); max-width:30em; margin:0 auto 34px;
+  text-wrap:balance;
+}
+.rule{height:1px;background:var(--line);margin:0 auto 26px;max-width:120px}
+.authors{font-size:14px; margin-bottom:4px}
+.authors strong{font-weight:600}
+.splash-meta{font-size:13px;color:var(--muted);margin-bottom:38px}
+.btn{
+  font:inherit; font-size:14px; font-weight:550; cursor:pointer;
+  background:var(--accent); color:#fff; border:1px solid var(--accent);
+  padding:11px 30px; border-radius:999px; letter-spacing:.01em;
+  transition:transform .12s ease, filter .12s ease;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.team-card:focus-visible,.nav-link:focus-visible,
+.back:focus-visible,th[role=button]:focus-visible{
+  outline:2px solid var(--accent); outline-offset:3px;
+}
+.splash-foot{margin-top:40px;font-size:12px;color:var(--muted);line-height:1.6}
+
+/* ============================================================ app bar */
+.appbar{
+  position:sticky; top:0; z-index:20; background:var(--bg);
+  border-bottom:1px solid var(--line);
+}
+.appbar-in{
+  max-width:1180px;margin:0 auto;padding:0 20px;
+  display:flex;align-items:center;gap:26px;height:58px;
+}
+.mark{
+  font-family:var(--serif);font-size:19px;font-weight:500;letter-spacing:-.015em;
+  background:none;border:0;padding:0;color:inherit;cursor:pointer;white-space:nowrap;
+}
+.nav{
+  display:flex;gap:2px;margin-left:6px;flex:1;min-width:0;
+  overflow-x:auto;scrollbar-width:none;
+}
+.nav::-webkit-scrollbar{display:none}
+@media (max-width:760px){
+  .appbar-in{gap:14px;padding:0 14px}
+  .appbar-meta{display:none}
+  .mark{font-size:17px}
+  main{padding:22px 14px 64px}
+  footer{padding:0 14px 40px}
+}
+.nav-link{
+  font:inherit;font-size:13.5px;background:none;border:0;cursor:pointer;
+  color:var(--muted);padding:7px 13px;border-radius:7px;white-space:nowrap;
+}
+.nav-link:hover{color:var(--ink);background:var(--surface-2)}
+.nav-link[aria-current="page"]{color:var(--ink);background:var(--surface-2);font-weight:550}
+.appbar-meta{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.theme-btn{
+  font:inherit;font-size:12.5px;background:none;border:1px solid var(--line);
+  color:var(--muted);cursor:pointer;border-radius:7px;padding:5px 10px;
+}
+.theme-btn:hover{color:var(--ink)}
+
+/* ============================================================ layout */
+main{max-width:1180px;margin:0 auto;padding:30px 20px 80px}
+.page-head{margin-bottom:26px}
+.page-head h1{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.018em}
+.page-head p{margin:7px 0 0;color:var(--muted);max-width:62ch}
+.card{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow);
+}
+.card-head{padding:15px 18px 0}
+.card-head h3{font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.card-body{padding:15px 18px 18px}
+
+.banner{
+  display:flex;gap:10px;align-items:flex-start;
+  background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);
+  border-radius:var(--radius);padding:11px 14px;margin-bottom:22px;font-size:13.5px;
+}
+.banner b{font-weight:650}
+
+/* ============================================================ team grid */
+.grid-teams{
+  display:grid;gap:12px;
+  grid-template-columns:repeat(auto-fill,minmax(212px,1fr));
+}
+.team-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;
+  box-shadow:var(--shadow);transition:border-color .12s,transform .12s;
+  font:inherit;color:inherit;width:100%;
+}
+.team-card:hover{border-color:var(--accent-line);transform:translateY(-2px)}
+.crest{
+  width:34px;height:34px;border-radius:8px;background:var(--accent-soft);
+  border:1px solid var(--accent-line);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11.5px;font-weight:700;letter-spacing:.03em;margin-bottom:11px;
+}
+.crest img{width:100%;height:100%;object-fit:contain;border-radius:7px}
+.team-name{font-weight:600;font-size:14.5px;line-height:1.3}
+.team-rec{font-size:12.5px;color:var(--muted);margin-bottom:11px}
+.team-stat{display:flex;align-items:baseline;gap:6px;margin-top:auto}
+.team-stat .v{font-size:21px;font-weight:600;letter-spacing:-.02em}
+.team-stat .u{font-size:11.5px;color:var(--muted);line-height:1.25}
+
+/* ============================================================ team detail */
+.back{
+  font:inherit;font-size:13.5px;background:none;border:0;color:var(--muted);
+  cursor:pointer;padding:5px 9px 5px 0;margin-bottom:12px;border-radius:6px;
+}
+.back:hover{color:var(--accent)}
+.detail-head{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin-bottom:24px}
+.detail-head .crest{width:46px;height:46px;font-size:13px;margin:0}
+.detail-title h1{font-family:var(--serif);font-weight:500;font-size:32px;letter-spacing:-.02em}
+.detail-title p{margin:4px 0 0;color:var(--muted);font-size:14px}
+
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.tile .k{font-size:11px;letter-spacing:.055em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tile .v{font-size:25px;font-weight:600;letter-spacing:-.022em;margin-top:5px;line-height:1.1}
+.tile .n{font-size:12px;color:var(--muted);margin-top:3px}
+
+.cols{display:grid;gap:12px;grid-template-columns:1fr 1.35fr;margin-bottom:16px}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+
+.kv{display:grid;grid-template-columns:1fr auto;gap:9px 14px;font-size:13.5px}
+.kv dt{color:var(--muted);margin:0}
+.kv dd{margin:0;font-weight:550;text-align:right}
+.kv .sep{grid-column:1/-1;height:1px;background:var(--line);margin:2px 0}
+.note{font-size:12.5px;color:var(--muted);margin:14px 0 0;line-height:1.5}
+
+.chart-scroll{overflow-x:auto}
+.chart-scroll svg{min-width:460px;display:block}
+.chart-key{font-size:12px;color:var(--muted);margin:0 0 10px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+
+.sortbar{display:flex;gap:6px;align-items:center;margin:16px 0 0;font-size:12.5px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{
+  font:inherit;font-size:12.5px;background:none;border:0;cursor:pointer;
+  color:var(--muted);padding:5px 12px;
+}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.key-swatch{display:inline-block;width:18px;height:7px;border-radius:3px;background:var(--surface-2);border:1px solid var(--line);vertical-align:middle;margin-right:5px}
+.key-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);vertical-align:middle;margin-right:5px}
+
+/* ============================================================ table */
+.table-wrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
+th,td{padding:8px 11px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+/* second column is the Type tag on the roster only; stage tables are numeric */
+.roster th:nth-child(2),.roster td:nth-child(2){text-align:left}
+thead th.static{cursor:default}
+td.em{font-weight:600;color:var(--ink)}
+thead th{
+  font-size:11px;letter-spacing:.045em;text-transform:uppercase;color:var(--muted);
+  font-weight:600;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;
+  position:sticky;top:0;background:var(--surface);z-index:1;
+}
+thead th:first-child{z-index:2}
+thead th .arrow{opacity:.45;font-size:9px;margin-left:3px}
+tbody tr:hover td{background:var(--surface-2)}
+tbody tr:hover td:first-child{background:var(--surface-2)}
+tbody td{border-bottom:1px solid var(--line)}
+.zcell{position:relative}
+.pill{
+  display:inline-block;min-width:46px;padding:2px 7px;border-radius:6px;
+  font-variant-numeric:tabular-nums;
+}
+.tag{
+  font-size:11px;padding:2px 8px;border-radius:999px;
+  background:var(--surface-2);color:var(--muted);border:1px solid var(--line);
+}
+.dim{color:var(--muted)}
+
+/* ============================================================ stages */
+.stage-wrap{display:grid;grid-template-columns:232px minmax(0,1fr);gap:26px;align-items:start}
+.stage-wrap > *{min-width:0}
+@media (max-width:900px){.stage-wrap{grid-template-columns:minmax(0,1fr);gap:16px}}
+
+.rail{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px}
+@media (max-width:900px){
+  .rail{position:static;flex-direction:row;overflow-x:auto;gap:6px;
+        padding-bottom:6px;scrollbar-width:none}
+  .rail::-webkit-scrollbar{display:none}
+  .rail-btn{white-space:nowrap;flex:0 0 auto}
+  .rail-btn .rb-title{display:none}
+}
+.rail-btn{
+  font:inherit;text-align:left;background:none;border:0;cursor:pointer;
+  border-radius:8px;padding:8px 11px;color:var(--muted);
+  display:flex;gap:10px;align-items:baseline;line-height:1.3;
+  border-left:2px solid transparent;
+}
+.rail-btn:hover{background:var(--surface-2);color:var(--ink)}
+.rail-btn[aria-current="step"]{
+  background:var(--accent-soft);color:var(--accent);
+  border-left-color:var(--accent);font-weight:600;
+}
+@media (max-width:900px){
+  .rail-btn{border-left:0;border:1px solid var(--line);background:var(--surface)}
+  .rail-btn[aria-current="step"]{border-color:var(--accent)}
+}
+.rb-n{font-variant-numeric:tabular-nums;font-size:11.5px;letter-spacing:.04em;
+      opacity:.75;min-width:1.6em}
+.rb-title{font-size:13.5px}
+.rail-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.stage-head{margin-bottom:20px}
+.stage-eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+               color:var(--muted);font-weight:600;margin-bottom:9px}
+.stage-head h1{font-family:var(--serif);font-weight:500;font-size:31px;
+               letter-spacing:-.02em;line-height:1.15}
+.stage-q{font-size:17px;color:var(--muted);margin:9px 0 0;max-width:46ch;text-wrap:balance}
+.produces{
+  display:inline-flex;gap:7px;align-items:baseline;margin-top:14px;
+  background:var(--surface-2);border:1px solid var(--line);
+  border-radius:8px;padding:7px 12px;font-size:13px;color:var(--ink);max-width:62ch;
+}
+.produces b{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+            color:var(--muted);font-weight:600;flex:0 0 auto}
+
+.prose{max-width:66ch}
+.prose p{margin:0 0 13px;line-height:1.65}
+.prose ul{margin:0 0 13px;padding-left:19px}
+.prose li{margin-bottom:6px;line-height:1.6}
+.prose li::marker{color:var(--muted)}
+
+.panels{margin-top:26px;display:flex;flex-direction:column;gap:12px}
+.panel-cap{font-size:12.5px;color:var(--muted);margin:0 0 12px;max-width:66ch;line-height:1.5}
+
+.bars{display:flex;flex-direction:column;gap:9px}
+.bar-row{display:grid;grid-template-columns:minmax(96px,auto) 1fr auto;
+         gap:12px;align-items:center;font-size:13px}
+.bar-label{color:var(--ink)}
+.bars.fixed .bar-row{grid-template-columns:var(--lw,150px) minmax(0,1fr) var(--vw,auto)}
+.bar-label svg{vertical-align:-2px;margin-right:4px}
+@media (max-width:560px){.bars.fixed .bar-row{grid-template-columns:minmax(0,118px) minmax(0,1fr) auto}}
+.bar-track{height:12px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;background:var(--accent);border-radius:4px}
+.bar-val{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px;
+         white-space:nowrap;text-align:right}
+.bar-val b{color:var(--ink);font-weight:600}
+
+.stage-nav{display:flex;justify-content:space-between;gap:12px;margin-top:30px;
+           padding-top:20px;border-top:1px solid var(--line)}
+.sn{font:inherit;font-size:13.5px;background:none;border:1px solid var(--line);
+    border-radius:8px;padding:9px 15px;cursor:pointer;color:var(--ink);
+    max-width:46%;text-align:left;line-height:1.35}
+.sn:hover{border-color:var(--accent-line);color:var(--accent)}
+.sn:disabled{opacity:.35;cursor:default}
+.sn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sn small{display:block;font-size:10.5px;letter-spacing:.07em;
+          text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.sn-next{text-align:right;margin-left:auto}
+
+/* ============================================================ shared: charts & controls */
+.chart{display:block;width:100%;overflow:visible}
+.chart text{font-family:var(--sans);fill:var(--muted);font-size:11px}
+.chart .lbl{fill:var(--ink);font-size:12px}
+.chart .val{fill:var(--ink);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{stroke:var(--line);stroke-width:1}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink);margin:0 0 12px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend svg{flex:0 0 auto}
+.grid-2{display:grid;gap:12px;grid-template-columns:1fr 1fr;margin-bottom:12px}
+.grid-2 > *{min-width:0}
+.grid-2.lean-left{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.grid-2.lean-left-sm{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+@media (max-width:860px){.grid-2,.grid-2.lean-left,.grid-2.lean-left-sm{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:12px}
+.note-box{border-left:3px solid var(--accent);background:var(--accent-soft);
+  padding:12px 16px;border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.55;margin:0 0 14px}
+.note-box b{font-weight:650}
+.pill-badge{display:inline-flex;gap:6px;align-items:center;font-size:11.5px;font-weight:600;
+  padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted)}
+.status{display:inline-flex;gap:7px;align-items:center;font-size:12.5px;font-weight:600;
+  padding:5px 10px;border-radius:8px;border:1px solid}
+.status.ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
+.status.bad{color:var(--bad);background:var(--bad-bg);border-color:var(--bad-line)}
+
+select.ctl,input.ctl{
+  font:inherit;font-size:13.5px;color:var(--ink);background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0;
+}
+select.ctl:focus-visible,input.ctl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn-ghost{font:inherit;font-size:13px;background:var(--surface);border:1px solid var(--line);
+  border-radius:8px;padding:7px 12px;cursor:pointer;color:var(--ink)}
+.btn-ghost:hover{border-color:var(--accent-line);color:var(--accent)}
+.btn-ghost:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-ghost:disabled{opacity:.4;cursor:default}
+.subnav{margin:0 0 20px}
+
+/* ============================================================ compare */
+.slots{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}
+@media (max-width:760px){.slots{grid-template-columns:1fr}}
+.slot{display:flex;gap:9px;align-items:center;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:9px 10px;box-shadow:var(--shadow)}
+.slot select,.slot input{flex:1;border:0;background:transparent;padding:4px 2px}
+.slot .x{font:inherit;background:none;border:0;color:var(--muted);cursor:pointer;
+  font-size:16px;line-height:1;padding:2px 5px;border-radius:5px}
+.slot .x:hover{color:var(--ink);background:var(--surface-2)}
+.cmp-table th{cursor:default}
+.cmp-table td,.cmp-table th{white-space:normal}
+.cmp-table .hd{display:inline-flex;gap:7px;align-items:center;text-transform:none;
+  letter-spacing:0;font-size:13px;color:var(--ink);font-weight:600}
+.cmp-table td.best{font-weight:700}
+.tier{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* ============================================================ model */
+.metric-hi td{background:var(--accent-soft)}
+.metric-hi td:first-child{background:var(--accent-soft)}
+
+/* ============================================================ simulator */
+.film{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.film > *{min-width:0}
+@media (max-width:980px){.film{grid-template-columns:minmax(0,1fr)}}
+.card,.card-body,.stack{min-width:0}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
+.filters .full{grid-column:1/-1}
+.filters select{width:100%}
+.shot-list{max-height:min(70vh,760px);overflow:auto;border:1px solid var(--line);
+  border-radius:var(--radius);background:var(--surface)}
+.shot-item{display:block;width:100%;text-align:left;font:inherit;background:none;border:0;
+  border-bottom:1px solid var(--line);border-left:3px solid transparent;padding:9px 12px;cursor:pointer;color:var(--ink)}
+.shot-item:hover{background:var(--surface-2)}
+.shot-item[aria-current="true"]{background:var(--accent-soft)}
+.shot-item .t1{font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.shot-item .t2{font-size:12.5px;color:var(--muted);margin-top:2px}
+.shot-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.list-meta{display:flex;justify-content:space-between;align-items:center;
+  font-size:12.5px;color:var(--muted);margin:0 0 8px}
+
+.court-wrap{position:relative}
+.court{display:block;width:100%;max-width:560px;margin:0 auto;touch-action:none;user-select:none}
+.court text{font-family:var(--sans)}
+.court .ct-floor{fill:var(--wood)}
+.court .ct-grain{stroke:var(--wood-grain)}
+.court .ct-paint{fill:var(--wood-2)}
+.court .ct-line{fill:none;stroke:var(--wood-line);stroke-linecap:round;stroke-linejoin:round}
+.court .ct-board{stroke:var(--ink);opacity:.8}
+.court .ct-rim{fill:rgba(255,255,255,.3);stroke:#D2622A}
+.court .ct-arrow{fill:none;stroke:var(--c-option)}
+.court .ct-arrowhead{fill:var(--c-option)}
+.court .pm-shooter{fill:var(--c-shooter);stroke:var(--c-halo)}
+.court .pm-option{fill:var(--c-option);stroke:var(--c-halo)}
+.court .pm-off{fill:var(--c-off);stroke:var(--c-halo)}
+.court .pm-def{stroke:var(--c-def);fill:none}
+.court .pt-name{fill:var(--ink);stroke:var(--c-halo)}
+.court .pt-val{fill:var(--muted);stroke:var(--c-halo)}
+.court .pt-option{fill:var(--c-option)}
+.court .pt-shooter{fill:var(--c-shooter)}
+.court .pl{cursor:default}
+.court.editable .pl.drag{cursor:grab}
+.court.editable .pl.drag:active{cursor:grabbing}
+.court .pl.drag:focus-visible circle,.court .pl.drag:focus-visible path{stroke:var(--accent);stroke-width:.35}
+.court-cap{font-size:14px;font-weight:600;text-align:center;margin:10px 0 2px;color:var(--ink)}
+.court-sub{font-size:12.5px;color:var(--muted);text-align:center;margin:0 0 4px}
+.court-key{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--muted);margin-top:8px}
+.court-key span{display:inline-flex;gap:6px;align-items:center}
+
+.kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.kvs.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:560px){.kvs,.kvs.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opt-table th,.opt-table td{padding:7px 8px}
+.opt-table td:first-child{white-space:normal;min-width:110px}
+.opt-table .why{font-size:11.5px;color:var(--muted);font-weight:500}
+.kvs div{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kvs b{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.kvs span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.opt-table td.dim-row,.opt-table tr.dim-row td{color:var(--muted)}
+.opt-table tr.best-row td{font-weight:650}
+.opt-table tr.best-row td:first-child{box-shadow:inset 3px 0 0 var(--c-option)}
+
+.ctl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px}
+.ctl-row label{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:5px}
+.ctl-row label span{font-variant-numeric:tabular-nums;color:var(--accent)}
+.ctl-row small{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.changed{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;margin:0 0 14px}
+/* a setting that raises loss is a different assumption, not a bad outcome: stay neutral */
+.delta-up,.delta-dn{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.delta-up::before{content:"\25B2 ";font-size:.8em;opacity:.6}
+.delta-dn::before{content:"\25BC ";font-size:.8em;opacity:.6}
+.busy{opacity:.55;transition:opacity .1s}
+
+/* ============================================================ impact */
+.sec-head{margin:38px 0 14px}
+.sec-head:first-child{margin-top:0}
+.sec-n{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.sec-head h2{font-family:var(--serif);font-weight:500;font-size:24px;letter-spacing:-.012em;margin:4px 0 0}
+.sec-head p{margin:7px 0 0;color:var(--muted);max-width:72ch;font-size:14px;line-height:1.55}
+select.sel{font:inherit;font-size:13.5px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;
+  background:var(--surface);color:var(--ink);width:100%;max-width:100%}
+.imp-ctl{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px 22px}
+.imp-ctl .seg{display:flex;width:100%}
+.imp-ctl .seg button{flex:1;padding-left:6px;padding-right:6px;white-space:nowrap}
+.chg{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end;width:100%}
+.chg svg{flex:0 0 auto}
+.chg span{min-width:3.4em;text-align:right}
+.imp-table td,.imp-table th{padding:7px 9px}
+.imp-table tr.sel-row td{font-weight:650;background:var(--accent-soft)}
+.imp-table td.wrap{white-space:normal;min-width:9em}
+.cross-list{margin:10px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+.cross-list li::marker{color:var(--muted)}
+.seg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+
+/* ============================================================ empty */
+.empty{
+  border:1px dashed var(--line);border-radius:var(--radius);
+  padding:52px 24px;text-align:center;color:var(--muted);
+}
+.empty h3{font-family:var(--serif);font-weight:500;font-size:21px;color:var(--ink);margin-bottom:8px}
+.empty p{margin:0 auto;max-width:46ch;font-size:14px}
+.empty ul{text-align:left;max-width:46ch;margin:16px auto 0;font-size:13.5px;line-height:1.75}
+
+footer{
+  max-width:1180px;margin:0 auto;padding:0 20px 46px;
+  font-size:12px;color:var(--muted);line-height:1.6;
+}
+footer hr{border:0;border-top:1px solid var(--line);margin:0 0 16px}
+
+/* tooltip */
+#tip{
+  position:fixed;z-index:60;pointer-events:none;opacity:0;transition:opacity .09s;
+  background:var(--ink);color:var(--bg);font-size:12px;line-height:1.45;
+  padding:7px 10px;border-radius:7px;max-width:240px;
+  box-shadow:0 6px 20px -8px rgba(0,0,0,.5);
+}
+#tip b{font-weight:650}
+</style>
+</head>
+<body>
+
+<!-- ======================================================== SPLASH -->
+<section id="splash">
+  <div class="splash-inner">
+    <div class="eyebrow" id="sp-course"></div>
+    <h1 class="splash-title" id="sp-title"></h1>
+    <p class="splash-sub" id="sp-sub"></p>
+    <div class="rule"></div>
+    <div class="authors" id="sp-authors"></div>
+    <div class="splash-meta" id="sp-group"></div>
+    <button class="btn" id="enter">Enter</button>
+    <div class="splash-foot" id="sp-foot"></div>
+  </div>
+</section>
+
+<!-- ======================================================== APP -->
+<div id="app" hidden>
+  <header class="appbar">
+    <div class="appbar-in">
+      <button class="mark" id="home-mark" title="Back to title"></button>
+      <nav class="nav" id="nav" aria-label="Sections"></nav>
+      <span class="appbar-meta" id="bar-meta"></span>
+      <button class="theme-btn" id="theme" aria-label="Toggle colour theme">Theme</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="banner-slot"></div>
+
+    <!-- view: teams ------------------------------------------------ -->
+    <section id="view-teams" class="view">
+      <div class="page-head">
+        <h1>Teams</h1>
+        <p id="teams-intro"></p>
+        <div class="sortbar">
+          <span>Order</span>
+          <span class="seg" id="team-sort" role="group" aria-label="Sort teams">
+            <button type="button" data-k="loss" aria-pressed="true">Most lost first</button>
+            <button type="button" data-k="name" aria-pressed="false">A–Z</button>
+            <button type="button" data-k="rec"  aria-pressed="false">Standings</button>
+          </span>
+        </div>
+      </div>
+      <div class="grid-teams" id="team-grid"></div>
+    </section>
+
+    <!-- view: team -------------------------------------------------- -->
+    <section id="view-team" class="view" hidden>
+      <button class="back" id="back">&larr;&nbsp; All teams</button>
+      <div id="team-body"></div>
+    </section>
+
+    <!-- view: stages ------------------------------------------------ -->
+    <section id="view-stages" class="view" hidden>
+      <div class="page-head">
+        <h1>How it works</h1>
+        <p>From raw tracking frames to what better shot allocation would have
+           been worth. Each stage states what it produces and shows the evidence
+           it produced.</p>
+      </div>
+      <div class="stage-wrap">
+        <nav class="rail" id="stage-rail" aria-label="Pipeline stages"></nav>
+        <div id="stage-body"></div>
+      </div>
+    </section>
+
+    <!-- view: compare ------------------------------------------------ -->
+    <section id="view-compare" class="view" hidden>
+      <div class="page-head">
+        <h1>Compare</h1>
+        <p id="cmp-intro"></p>
+        <div class="sortbar">
+          <span class="seg" id="cmp-mode" role="group" aria-label="Compare teams or players">
+            <button type="button" data-k="teams" aria-pressed="true">Teams</button>
+            <button type="button" data-k="players" aria-pressed="false">Players</button>
+          </span>
+        </div>
+      </div>
+      <div class="slots" id="cmp-slots"></div>
+      <div id="cmp-body"></div>
+    </section>
+
+    <!-- view: model -------------------------------------------------- -->
+    <section id="view-model" class="view" hidden>
+      <div class="page-head">
+        <h1>Model</h1>
+        <p>Can a machine-learning model predict allocation loss better than the
+           linear regression the season extension uses? Every model sees the same
+           five shot features and is scored on games it never saw.</p>
+      </div>
+      <div id="model-body"></div>
+    </section>
+
+    <!-- view: simulator ---------------------------------------------- -->
+    <section id="view-sim" class="view" hidden>
+      <div class="page-head">
+        <h1>Simulator</h1>
+        <p id="sim-intro"></p>
+      </div>
+      <div class="subnav">
+        <span class="seg" id="sim-mode" role="group" aria-label="Simulator section">
+          <button type="button" data-k="film">Film room</button>
+          <button type="button" data-k="whatif">What-if</button>
+          <button type="button" data-k="params">Parameters</button>
+          <button type="button" data-k="sandbox">Sandbox</button>
+        </span>
+      </div>
+      <div id="sim-body"></div>
+    </section>
+
+    <!-- view: impact -------------------------------------------------- -->
+    <section id="view-impact" class="view" hidden>
+      <div class="page-head">
+        <h1>Impact</h1>
+        <p>What allocation loss is worth. Whether teams already give their better options
+           more shots, how much a better allocation would add for any team, and what
+           that would have meant in the 2025–26 standings.</p>
+      </div>
+      <div id="impact-body"></div>
+    </section>
+
+    <!-- view: placeholder ------------------------------------------- -->
+    <section id="view-stub" class="view" hidden>
+      <div class="page-head"><h1 id="stub-title"></h1></div>
+      <div class="empty" id="stub-body"></div>
+    </section>
+  </main>
+
+  <footer>
+    <hr>
+    <div id="foot"></div>
+  </footer>
+</div>
+
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+"use strict";
+
+const D = window.APP_DATA;
+if(!D){document.body.innerHTML='<p style="padding:40px;font:16px system-ui">'+
+  'Could not load <code>data.js</code>. Run <code>python3 scripts/make_fixture.py</code> '+
+  '(sample data) or <code>export_bundle.R</code> (real data) first.</p>';return;}
+
+const $  = s => document.querySelector(s);
+const el = (t,a,...k)=>{const n=document.createElement(t);
+  for(const p in (a||{})){const v=a[p];
+    if(p==="class")n.className=v; else if(p==="text")n.textContent=v;
+    else if(p==="html")n.innerHTML=v; else if(v!=null)n.setAttribute(p,v);}
+  k.flat().forEach(c=>c!=null&&n.append(c)); return n;};
+const n1=x=>x==null?"–":(+x).toFixed(1);
+const n2=x=>x==null?"–":(+x).toFixed(2);
+const pc=x=>x==null?"–":(x*100).toFixed(1)+"%";
+// Standings are supplemental (not in the SkillCorner release) and may be withheld.
+const hasRec=t=>t && t.w!=null && t.l!=null;
+const recText=t=>hasRec(t)?t.w+"–"+t.l:null;
+
+const ZONES   = D.zones;
+const teamsBy = Object.fromEntries(D.teams.map(t=>[t.id,t]));
+const roster  = {};
+D.players.forEach(p=>(roster[p.team_id]=roster[p.team_id]||[]).push(p));
+
+/* ------------------------------------------------------------ theme */
+const theme = {
+  get(){ try{return localStorage.getItem("sa-theme")}catch(e){return null} },
+  set(v){ try{localStorage.setItem("sa-theme",v)}catch(e){} }
+};
+(function(){const t=theme.get(); if(t)document.documentElement.dataset.theme=t;})();
+$("#theme").onclick=()=>{
+  const cur=document.documentElement.dataset.theme
+    || (matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
+  const next=cur==="dark"?"light":"dark";
+  document.documentElement.dataset.theme=next; theme.set(next);
+  if(state.view==="team"&&state.team) renderTeam(state.team);
+};
+
+/* ------------------------------------------------------------ tooltip */
+const tip=$("#tip");
+function showTip(e,html){tip.innerHTML=html;tip.style.opacity="1";moveTip(e);}
+function moveTip(e){
+  const r=tip.getBoundingClientRect();
+  let x=e.clientX+14, y=e.clientY+16;
+  if(x+r.width>innerWidth-8)  x=e.clientX-r.width-14;
+  if(y+r.height>innerHeight-8)y=e.clientY-r.height-16;
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+function hideTip(){tip.style.opacity="0";}
+addEventListener("scroll",hideTip,{passive:true});
+
+/* ------------------------------------------------------------ splash */
+$("#sp-course").textContent  = D.meta.course;
+$("#sp-title").textContent   = D.meta.project;
+$("#sp-sub").textContent     = D.meta.subtitle;
+$("#sp-authors").innerHTML   = D.meta.authors.map(a=>"<strong>"+a+"</strong>").join(" &nbsp;·&nbsp; ");
+$("#sp-group").textContent   = D.meta.group;
+$("#sp-foot").innerHTML      =
+  D.meta.league+" "+D.meta.season+" &nbsp;·&nbsp; "+D.meta.tracking_games+
+  " tracking games, "+D.meta.season_games_covered+" of "+D.meta.season_games_total+
+  " season games<br>Data: "+D.meta.source;
+
+$("#enter").onclick = ()=>go("teams");
+$("#home-mark").textContent = D.meta.project;
+$("#home-mark").onclick = ()=>{
+  location.hash=""; $("#app").hidden=true; $("#splash").hidden=false; scrollTo(0,0);
+};
+$("#bar-meta").textContent = D.meta.league+" "+D.meta.season;
+$("#foot").innerHTML =
+  "<b>"+D.meta.project+"</b> &nbsp;·&nbsp; "+D.meta.authors.join(", ")+
+  " &nbsp;·&nbsp; "+D.meta.group+" &nbsp;·&nbsp; built "+D.meta.built+
+  "<br>Data provided by SkillCorner (Liga Endesa ACB "+D.meta.season+" open data). "+
+  "Season standings are compiled from public ACB records and are not part of the SkillCorner release.";
+
+if(D.meta.fixture){
+  $("#banner-slot").append(el("div",{class:"banner"},
+    el("span",{text:"⚠"}),
+    el("span",{html:"<b>Sample data.</b> These numbers are generated by "+
+      "<code>scripts/make_fixture.py</code> so the interface can be reviewed. "+
+      "Team names and records are real; everything else is invented. "+
+      "Replace <code>data.js</code> with the output of <code>export_bundle.R</code>."})));
+}
+
+/* ------------------------------------------------------------ nav */
+// Sections whose data is missing from the bundle are left out of the nav.
+const NAV=[
+  {id:"teams",   label:"Teams"},
+  {id:"compare", label:"Compare"},
+  {id:"model",   label:"Model",        when:()=>!!D.model},
+  {id:"sim",     label:"Simulator",    when:()=>!!D.sim},
+  {id:"impact",  label:"Impact",       when:()=>!!D.impact},
+  {id:"stages",  label:"How it works"}
+].filter(s=>!s.when||s.when());
+const nav=$("#nav");
+NAV.forEach(s=>{
+  const b=el("button",{class:"nav-link",text:s.label,type:"button"});
+  b.onclick=()=>go(s.id); b.dataset.id=s.id; nav.append(b);
+});
+
+/* ------------------------------------------------------------ router */
+const state={view:"teams",team:null,stage:0,sim:"film",shot:null};
+
+function go(view,arg){
+  location.hash = view==="team"   ? "#/team/"+arg
+                : view==="stages" ? "#/stages/"+(arg==null?state.stage:arg)
+                : view==="sim"    ? "#/sim/"+(arg||state.sim)
+                : "#/"+view+(arg?"/"+arg:"");
+}
+function route(){
+  const h=(location.hash||"").replace(/^#\/?/,"").split("/").filter(Boolean).map(decodeURIComponent);
+  if(!h.length){ $("#app").hidden=true; $("#splash").hidden=false; return; }
+  $("#splash").hidden=true; $("#app").hidden=false;
+
+  let view=h[0], team=null;
+  if(view==="team"){ team=h[1]; if(!teamsBy[team]){view="teams";team=null;} }
+  if(view==="stages"){
+    // stage numbers can be letters too (7B, 7C), so match them as text
+    const hit=STAGES.find(s=>String(s.n)===String(h[1]));
+    state.stage = hit ? hit.n : (STAGES[0] ? STAGES[0].n : 0);
+  }
+  if(view!=="team" && !NAV.some(s=>s.id===view)) view="teams";
+  if(view==="stages" && !STAGES.length) view="teams";
+
+  const changed = view!==state.view || (view==="team" && team!==state.team);
+  state.view=view; state.team=team;
+  for(const v of ["teams","team","stages","compare","model","sim","impact"])
+    $("#view-"+v).hidden = view!==v;
+  $("#view-stub").hidden = true;
+
+  nav.querySelectorAll(".nav-link").forEach(b=>{
+    const on = b.dataset.id===view || (view==="team"&&b.dataset.id==="teams");
+    if(on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
+  });
+
+  if(view==="team")         renderTeam(team);
+  else if(view==="stages")  renderStages(state.stage);
+  else if(view==="compare") renderCompare(h.slice(1));
+  else if(view==="model")   renderModel();
+  else if(view==="sim")     renderSim(h[1], h[2]);
+  else if(view==="impact")  renderImpact(h[1]);
+  hideTip();
+  if(changed) scrollTo(0,0);
+}
+addEventListener("hashchange",route);
+$("#back").onclick=()=>go("teams");
+
+/* ------------------------------------------------------------ stages */
+const STAGES = Array.isArray(D.stages) ? D.stages : [];
+if(!STAGES.length) nav.querySelector('[data-id="stages"]').remove();
+
+// Shared number formatting for every evidence panel.
+const FMT={
+  int  : v=>Math.round(v).toLocaleString(),
+  "1"  : v=>(+v).toFixed(1),
+  "2"  : v=>(+v).toFixed(2),
+  "3"  : v=>(+v).toFixed(3),
+  pct0 : v=>(v*100).toFixed(0)+"%",
+  pct1 : v=>(v*100).toFixed(1)+"%",
+  txt  : v=>String(v)
+};
+const fmtCell=(v,f)=> v==null ? "–" : (FMT[f]||FMT.txt)(v);
+
+function panelTable(p){
+  const t=el("table");
+  t.append(el("thead",{},el("tr",{},
+    p.cols.map(c=>el("th",{style:c.align==="left"?"text-align:left":null,
+                           title:c.title||null,
+                           class:"static"},c.label)))));
+  t.append(el("tbody",{}, p.rows.map(r=>el("tr",{},
+    p.cols.map(c=>el("td",{
+      class:(c.align==="left"?"":"num")+(c.em?" em":""),
+      style:c.align==="left"?"text-align:left":null
+    }, fmtCell(r[c.k], c.fmt)))))));
+  return el("div",{class:"table-wrap"},t);
+}
+
+function panelStat(p){
+  return el("div",{class:"tiles"}, p.items.map(i=>
+    el("div",{class:"tile"},
+      el("div",{class:"k",text:i.k}),
+      el("div",{class:"v num",text:i.v}),
+      i.n?el("div",{class:"n",text:i.n}):null)));
+}
+
+function panelBars(p){
+  const max=Math.max(...p.items.map(i=>i.value),0)||1;
+  return el("div",{class:"bars"}, p.items.map(i=>{
+    const row=el("div",{class:"bar-row"},
+      el("div",{class:"bar-label",text:i.label}),
+      el("div",{class:"bar-track"},
+        el("div",{class:"bar-fill",style:"width:"+(100*i.value/max).toFixed(2)+"%"})),
+      el("div",{class:"bar-val",html:"<b>"+FMT.int(i.value)+"</b>"+
+        (i.note?" · "+i.note:"")}));
+    row.onmousemove=e=>showTip(e,"<b>"+i.label+"</b><br>"+FMT.int(i.value)+
+      " "+(p.unit||"")+(i.note?"<br><span style='opacity:.75'>"+i.note+"</span>":""));
+    row.onmouseleave=hideTip;
+    return row;
+  }));
+}
+
+function renderPanel(p){
+  const body = p.type==="table" ? panelTable(p)
+             : p.type==="bars"  ? panelBars(p)
+             : p.type==="stat"  ? panelStat(p)
+             : el("p",{class:"dim",text:"Unknown panel type: "+p.type});
+  // Stat rows are already tiled; everything else sits in a card.
+  if(p.type==="stat" && !p.title) return body;
+  return el("div",{class:"card"},
+    p.title?el("div",{class:"card-head"},el("h3",{text:p.title})):null,
+    el("div",{class:"card-body"},
+      p.caption?el("p",{class:"panel-cap",text:p.caption}):null, body));
+}
+
+const rail=$("#stage-rail");
+STAGES.forEach(s=>{
+  const b=el("button",{class:"rail-btn",type:"button"},
+    el("span",{class:"rb-n",text:String(s.n)}),
+    el("span",{class:"rb-title",text:s.title}));
+  b.dataset.n=s.n;
+  b.onclick=()=>go("stages",s.n);
+  rail.append(b);
+});
+
+function renderStages(n){
+  const i=Math.max(0,STAGES.findIndex(s=>String(s.n)===String(n)));
+  const s=STAGES[i];
+  rail.querySelectorAll(".rail-btn").forEach(b=>{
+    if(b.dataset.n===String(s.n)) b.setAttribute("aria-current","step");
+    else b.removeAttribute("aria-current");
+  });
+
+  const body=$("#stage-body"); body.innerHTML="";
+  body.append(el("div",{class:"stage-head"},
+    el("div",{class:"stage-eyebrow",text:"Stage "+s.n}),
+    el("h1",{text:s.title}),
+    s.question?el("p",{class:"stage-q",text:s.question}):null,
+    s.produces?el("div",{class:"produces"},
+      el("b",{text:"Produces"}),el("span",{text:s.produces})):null));
+
+  const prose=el("div",{class:"prose"});
+  (s.body||[]).forEach(b=>{
+    if(b.p) prose.append(el("p",{text:b.p}));
+    // A one-item list can arrive from R as a bare string, not an array.
+    if(b.ul){
+      const items=Array.isArray(b.ul)?b.ul:[b.ul];
+      prose.append(el("ul",{}, items.map(x=>el("li",{text:x}))));
+    }
+  });
+  body.append(prose);
+
+  if((s.panels||[]).length)
+    body.append(el("div",{class:"panels"}, s.panels.map(renderPanel)));
+  else
+    body.append(el("div",{class:"panels"},
+      el("div",{class:"empty"},
+        el("h3",{text:"No evidence panel yet"}),
+        el("p",{text:"This stage's narrative is written; its tables are not "+
+          "exported yet. Add them in export_bundle.R under stage_panels()."}))));
+
+  const prev=STAGES[i-1], next=STAGES[i+1];
+  const mk=(st,dir)=>{
+    const b=el("button",{class:"sn"+(dir==="Next"?" sn-next":""),type:"button"},
+      el("small",{text:dir}), el("span",{text:st?st.title:"—"}));
+    if(st) b.onclick=()=>go("stages",st.n); else b.disabled=true;
+    return b;
+  };
+  body.append(el("div",{class:"stage-nav"}, mk(prev,"Previous"), mk(next,"Next")));
+}
+
+/* ============================================================ shared svg */
+const SVGNS="http://www.w3.org/2000/svg";
+function S(tag,attrs,...kids){
+  const n=document.createElementNS(SVGNS,tag);
+  for(const k in (attrs||{})){ const v=attrs[k]; if(v==null) continue;
+    if(k==="text") n.textContent=v; else n.setAttribute(k,v); }
+  kids.flat().forEach(c=>c!=null&&n.append(c));
+  return n;
+}
+// Comparison series: colour plus shape, so identity never rests on colour alone.
+const SER=[{c:"var(--k1)",shape:"circle"},{c:"var(--k2)",shape:"square"},{c:"var(--k3)",shape:"diamond"}];
+const REG=[
+  {k:"Misallocation",     c:"var(--rg-mis)",    shape:"triangle"},
+  {k:"Close call",        c:"var(--rg-close)",  shape:"square"},
+  {k:"Forced resolution", c:"var(--rg-forced)", shape:"diamond"},
+  {k:"Good resolution",   c:"var(--rg-good)",   shape:"circle"}
+];
+const regOf=k=>REG.find(r=>r.k===k)||REG[3];
+function mark(shape,x,y,r,fill,a){
+  a=Object.assign({fill,stroke:"var(--surface)","stroke-width":1.5},a||{});
+  if(shape==="square"){const s=r*1.72;return S("rect",Object.assign({x:x-s/2,y:y-s/2,width:s,height:s,rx:1.2},a));}
+  if(shape==="diamond"){const s=r*1.3;return S("path",Object.assign({d:`M${x},${y-s*1.3}L${x+s*1.3},${y}L${x},${y+s*1.3}L${x-s*1.3},${y}Z`},a));}
+  if(shape==="triangle"){const s=r*1.25;return S("path",Object.assign({d:`M${x},${y-s*1.25}L${x+s*1.2},${y+s*0.85}L${x-s*1.2},${y+s*0.85}Z`},a));}
+  return S("circle",Object.assign({cx:x,cy:y,r},a));
+}
+const swatch=(shape,fill)=>S("svg",{width:14,height:14,viewBox:"0 0 14 14","aria-hidden":"true"},
+  mark(shape,7,7,5,fill,{"stroke-width":0}));
+const legend=items=>el("div",{class:"legend"},items.map(i=>el("span",{},swatch(i.shape,i.c),i.label)));
+const niceMax=v=>{const p=Math.pow(10,Math.floor(Math.log10(v||1)));return Math.ceil(v/p*2)/2*p;};
+// Round-number ticks covering [lo, hi], about n of them.
+function niceTicks(lo,hi,n=5){
+  const span=(hi-lo)||1, raw=span/n, p=Math.pow(10,Math.floor(Math.log10(raw)));
+  const step=[1,2,2.5,5,10].map(m=>m*p).find(s=>s>=raw)||10*p;
+  const a=Math.floor(lo/step)*step, b=Math.ceil(hi/step)*step, out=[];
+  for(let v=a;v<=b+step*1e-6;v+=step) out.push(+v.toFixed(10));
+  return {ticks:out,lo:a,hi:b,step};
+}
+const tipOn=(node,html)=>{node.addEventListener("mousemove",e=>showTip(e,typeof html==="function"?html():html));
+  node.addEventListener("mouseleave",hideTip);};
+const lastName=s=>String(s||"").trim().split(/\s+/).pop();
+const card=(title,...kids)=>el("div",{class:"card"},
+  title?el("div",{class:"card-head"},el("h3",{text:title})):null, el("div",{class:"card-body"},...kids));
+
+// Rows of dots on a shared axis, with an optional league band and tick per row.
+function dotRows({rows,series,band,tick,fmt,lo=0,hi,tipFn,labelW=118}){
+  const W=560,RH=34,PT=8,PB=26,L=labelW,R=18,H=PT+rows.length*RH+PB;
+  const vals=[];series.forEach(s=>rows.forEach(r=>{const v=s.values[r.key];if(v!=null)vals.push(v);}));
+  rows.forEach(r=>{if(band&&band[r.key])vals.push(...band[r.key]); if(tick&&tick[r.key]!=null)vals.push(tick[r.key]);});
+  const nt=niceTicks(lo!=null?lo:Math.min(...vals),hi!=null?hi:Math.max(...vals),4);
+  const vmax=nt.hi, vmin=nt.lo;
+  const x=v=>L+(v-vmin)/(vmax-vmin||1)*(W-L-R);
+  const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img"});
+  for(const v of nt.ticks){const xx=x(v);
+    svg.append(S("line",{class:"grid",x1:xx,y1:PT,x2:xx,y2:H-PB+4}),
+               S("text",{x:xx,y:H-PB+18,"text-anchor":"middle",text:fmt(v)}));}
+  rows.forEach((r,i)=>{
+    const cy=PT+i*RH+RH/2;
+    svg.append(S("text",{class:"lbl",x:L-12,y:cy+4,"text-anchor":"end",text:r.label}));
+    if(band&&band[r.key]){const [a,b]=band[r.key];
+      svg.append(S("rect",{x:x(a),y:cy-5,width:Math.max(2,x(b)-x(a)),height:10,rx:4,fill:"var(--surface-2)",stroke:"var(--line)"}));}
+    if(tick&&tick[r.key]!=null) svg.append(S("line",{x1:x(tick[r.key]),x2:x(tick[r.key]),y1:cy-7,y2:cy+7,stroke:"var(--muted)","stroke-width":2}));
+    series.forEach((s,j)=>{const v=s.values[r.key]; if(v==null) return;
+      const m=mark(s.shape,x(v),cy,5.5,s.c,{"stroke-width":2});
+      tipOn(m,()=>tipFn?tipFn(s,r,v):`<b>${s.name}</b><br>${r.label}: ${fmt(v)}`);
+      svg.append(m);});
+  });
+  return svg;
+}
+
+/* ============================================================ compare */
+const cmp={mode:"teams",teams:[],players:[]};
+(function(){
+  const bl=[...D.teams].sort((a,b)=>b.loss_pg-a.loss_pg);
+  cmp.teams=[bl[0]&&bl[0].id, bl[bl.length-1]&&bl[bl.length-1].id, null];
+  const top=[...D.players].sort((a,b)=>b.att-a.att);
+  cmp.players=[top[0]&&top[0].pid, top.find(p=>p.team_id!==(top[0]&&top[0].team_id))?.pid||null, null];
+})();
+const playersBy=Object.fromEntries(D.players.map(p=>[p.pid,p]));
+$("#cmp-intro").textContent="Up to three teams or three players side by side. Season numbers cover all "+
+  D.teams.length+" teams; decision measures exist only where tracking does, and are marked when they appear.";
+
+$("#cmp-mode").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  cmp.mode=b.dataset.k; go("compare",cmp.mode+"/"+(cmp.mode==="teams"?cmp.teams:cmp.players).filter(Boolean).join(","));
+});
+
+function renderCompare(args){
+  if(args[0]==="teams"||args[0]==="players") cmp.mode=args[0];
+  if(args[1]!=null){
+    const ids=args[1].split(",").filter(Boolean).slice(0,3);
+    const ok=cmp.mode==="teams"?ids.filter(i=>teamsBy[i]):ids.filter(i=>playersBy[i]);
+    const arr=cmp.mode==="teams"?cmp.teams:cmp.players;
+    for(let i=0;i<3;i++) arr[i]=ok[i]||null;
+  }
+  $("#cmp-mode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===cmp.mode)));
+  renderSlots(); renderCmpBody();
+}
+function setSlot(i,v){
+  const arr=cmp.mode==="teams"?cmp.teams:cmp.players; arr[i]=v||null;
+  history.replaceState(null,"","#/compare/"+cmp.mode+"/"+arr.filter(Boolean).join(","));
+  renderSlots(); renderCmpBody();
+}
+function renderSlots(){
+  const box=$("#cmp-slots"); box.innerHTML="";
+  const arr=cmp.mode==="teams"?cmp.teams:cmp.players;
+  arr.forEach((v,i)=>{
+    let input;
+    if(cmp.mode==="teams"){
+      input=el("select",{class:"ctl","aria-label":"Team "+(i+1)},
+        el("option",{value:"",text:"Add a team…"}),
+        [...D.teams].sort((a,b)=>a.name.localeCompare(b.name)).map(t=>{
+          const o=el("option",{value:t.id,text:t.name}); if(t.id===v) o.selected=true; return o;}));
+      input.onchange=()=>setSlot(i,input.value);
+    } else {
+      const lid="pl-list";
+      if(!$("#"+lid)) document.body.append(el("datalist",{id:lid},
+        [...D.players].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>
+          el("option",{value:p.name+" — "+((teamsBy[p.team_id]||{}).name||"")}))));
+      const p=v?playersBy[v]:null;
+      input=el("input",{class:"ctl",list:lid,placeholder:"Search a player…","aria-label":"Player "+(i+1),
+        value:p?p.name+" — "+((teamsBy[p.team_id]||{}).name||""):""});
+      input.onchange=()=>{const nm=input.value.split(" — ")[0].trim().toLowerCase();
+        const hit=D.players.find(q=>q.name.toLowerCase()===nm)||D.players.find(q=>q.name.toLowerCase().includes(nm));
+        setSlot(i,hit?hit.pid:null);};
+    }
+    const x=el("button",{class:"x",type:"button","aria-label":"Clear slot "+(i+1),text:"×"});
+    x.onclick=()=>setSlot(i,null);
+    box.append(el("div",{class:"slot"},swatch(SER[i].shape,SER[i].c),input,v?x:null));
+  });
+}
+function renderCmpBody(){
+  const body=$("#cmp-body"); body.innerHTML="";
+  const sel=(cmp.mode==="teams"?cmp.teams:cmp.players).map((v,i)=>v?{i,v}:null).filter(Boolean);
+  if(!sel.length){ body.append(el("div",{class:"empty"},el("h3",{text:"Nothing selected"}),
+    el("p",{text:"Pick up to three "+cmp.mode+" above."}))); return; }
+  if(cmp.mode==="teams") cmpTeams(body,sel.map(s=>({...SER[s.i],slot:s.i,t:teamsBy[s.v]})));
+  else cmpPlayers(body,sel.map(s=>({...SER[s.i],slot:s.i,p:playersBy[s.v]})));
+}
+function cmpTable(cols,rows){
+  const t=el("table",{class:"cmp-table"});
+  t.append(el("thead",{},el("tr",{},el("th",{text:""}),
+    cols.map(c=>el("th",{style:"text-align:right"},el("span",{class:"hd"},swatch(c.shape,c.c),c.name))))));
+  t.append(el("tbody",{},rows.map(r=>{
+    if(r.tier) return el("tr",{},el("td",{colspan:cols.length+1},el("span",{class:"tier",text:r.tier})));
+    const vals=cols.map(c=>r.get(c));
+    const nums=vals.map(v=>typeof v==="number"&&isFinite(v)?v:null);
+    const best=r.best&&nums.filter(v=>v!=null).length>1
+      ? (r.best==="min"?Math.min(...nums.filter(v=>v!=null)):Math.max(...nums.filter(v=>v!=null))) : null;
+    return el("tr",{},el("td",{text:r.label,title:r.title||null}),
+      vals.map((v,j)=>el("td",{class:"num"+(best!=null&&nums[j]===best?" best":"")},
+        v==null||(typeof v==="number"&&!isFinite(v))?"–":(r.fmt?r.fmt(v,cols[j]):String(v)))));
+  })));
+  return el("div",{class:"table-wrap"},t);
+}
+
+function cmpTeams(body,T){
+  const anyTrk=T.some(c=>c.t.trk);
+  const rows=[
+    {label:"Allocation loss / game",get:c=>c.t.loss_pg,fmt:n2,best:"min"},
+    {label:"95% interval",get:c=>n2(c.t.lo_pg)+" – "+n2(c.t.hi_pg)},
+    {label:"Per 100 possessions",get:c=>c.t.per100,fmt:n2,best:"min"},
+    {label:"League rank (most lost = 1)",get:c=>byLoss.findIndex(x=>x.id===c.t.id)+1,fmt:v=>ord(v)},
+    {label:"Record",get:c=>recText(c.t)},
+    {label:"Points for / against",get:c=>c.t.ps!=null?n1(c.t.ps)+" / "+n1(c.t.pa):null},
+    {label:"Season games covered",get:c=>c.t.games+" of 34"},
+    {label:"Tracking games",get:c=>c.t.tracked_games}
+  ];
+  if(anyTrk) rows.push({tier:"Measured in tracking games"},
+    {label:"Shots compared",get:c=>c.t.trk?c.t.trk.shots:null,fmt:v=>Math.round(v)},
+    {label:"Misallocations / game",get:c=>c.t.trk?c.t.trk.flagged/c.t.trk.games:null,fmt:n1,best:"min"},
+    {label:"Measured loss / game",get:c=>c.t.trk?c.t.trk.loss/c.t.trk.games:null,fmt:n2,best:"min",
+     title:"Summed shot-level loss in the tracked games, per game"});
+  const cols=T.map(c=>({...c,name:c.t.name}));
+  body.append(card("Side by side",cmpTable(cols,rows),
+    el("p",{class:"note",text:"Bold marks the lowest loss in a row. Season figures are estimated from each team's shot mix; tracking figures come from one or two games and move a lot with a single possession."})));
+
+  // loss per game with its interval, league mean as a reference
+  const W=560,RH=40,PT=10,PB=28,L=170,R=20,H=PT+T.length*RH+PB;
+  const nt=niceTicks(0,Math.max(...T.map(c=>c.t.hi_pg),D.league.loss_pg_mean)*1.04,4), hi=nt.hi;
+  const x=v=>L+v/hi*(W-L-R);
+  const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Allocation loss per game with 95% intervals"});
+  for(const v of nt.ticks){svg.append(S("line",{class:"grid",x1:x(v),x2:x(v),y1:PT,y2:H-PB+4}),
+    S("text",{x:x(v),y:H-PB+18,"text-anchor":"middle",text:v.toFixed(1)}));}
+  const lx=x(D.league.loss_pg_mean);
+  svg.append(S("line",{x1:lx,x2:lx,y1:PT-2,y2:H-PB+4,stroke:"var(--muted)","stroke-dasharray":"4 3","stroke-width":1.5}),
+    S("text",{x:lx+5,y:PT+8,text:"league "+n2(D.league.loss_pg_mean)}));
+  T.forEach((c,i)=>{const cy=PT+i*RH+RH/2+4;
+    svg.append(S("text",{class:"lbl",x:L-12,y:cy+4,"text-anchor":"end",text:c.t.name}));
+    svg.append(S("line",{x1:x(c.t.lo_pg),x2:x(c.t.hi_pg),y1:cy,y2:cy,stroke:c.c,"stroke-width":2.5,"stroke-linecap":"round"}));
+    const m=mark(c.shape,x(c.t.loss_pg),cy,6.5,c.c,{"stroke-width":2});
+    tipOn(m,`<b>${c.t.name}</b><br>${n2(c.t.loss_pg)} pts / game<br><span style="opacity:.75">95% CI ${n2(c.t.lo_pg)}–${n2(c.t.hi_pg)}</span>`);
+    svg.append(m, S("text",{class:"val",x:x(c.t.hi_pg)+8,y:cy+4,text:n2(c.t.loss_pg)}));
+  });
+  const mix=dotRows({
+    rows:ZONES.map(z=>({key:z.key,label:z.label})),
+    series:T.map(c=>({name:c.t.name,shape:c.shape,c:c.c,values:c.t.zone_share})),
+    band:Object.fromEntries(ZONES.map(z=>[z.key,[D.league.zone_share_lo[z.key],D.league.zone_share_hi[z.key]]])),
+    tick:D.league.zone_share_mean, fmt:v=>Math.round(v*100)+"%", lo:0,
+    tipFn:(s,r,v)=>`<b>${s.name}</b><br>${r.label}: ${pc(v)} of attempts`});
+  body.append(el("div",{class:"grid-2"},
+    card("Allocation loss per game",el("p",{class:"panel-cap",text:"Season estimate with its 95% interval. Overlapping intervals mean the ranking between those teams is not settled."}),svg),
+    card("Shot mix",legend(T.map(c=>({shape:c.shape,c:c.c,label:c.t.name}))),
+      el("p",{class:"panel-cap",text:"Share of attempts by zone. Grey band: league 10th–90th percentile; tick: league mean."}),mix)));
+
+  // roster value by zone, attempt-weighted from player prices
+  const zv=c=>Object.fromEntries(ZONES.map(z=>{let a=0,s=0;
+    (roster[c.t.id]||[]).forEach(p=>{const q=p.zones[z.key];if(q&&q.att>0){a+=q.att;s+=q.att*q.value;}});
+    return [z.key,a?s/a:null];}));
+  // keyed by slot: cmpTable hands back copies, not the originals
+  const valsBy=Object.fromEntries(T.map(c=>[c.slot,zv(c)]));
+  body.append(card("What each roster's shots are worth",
+    el("p",{class:"panel-cap",text:"Expected points per attempt from each zone, weighted by who actually took those shots. The gap between a team's zone values and its shot mix is the opportunity the optimizer works on."}),
+    cmpTable(T.map(c=>({...c,name:c.t.name})),
+      ZONES.map(z=>({label:z.label,get:c=>valsBy[c.slot][z.key],fmt:n2,best:"max"})))));
+}
+
+function cmpPlayers(body,P){
+  const anyTrk=P.some(c=>c.p.trk);
+  const rows=[
+    {label:"Team",get:c=>(teamsBy[c.p.team_id]||{}).name},
+    {label:"Shot profile",get:c=>c.p.type},
+    {label:"Attempts",get:c=>c.p.att,fmt:v=>Math.round(v).toLocaleString(),best:"max"},
+    {label:"Usage (att / 100 poss.)",get:c=>c.p.usage,fmt:n1},
+    {label:"Points per shot",get:c=>c.p.value_wtd,fmt:n2,best:"max",title:"Attempt-weighted expected points across his zones"}
+  ];
+  if(anyTrk) rows.push({tier:"Measured in tracking games"},
+    {label:"Shots in tracked games",get:c=>c.p.trk?c.p.trk.shots:null,fmt:v=>Math.round(v)},
+    {label:"Flagged as the shooter",get:c=>c.p.trk?c.p.trk.flagged:null,fmt:v=>Math.round(v),best:"min",
+     title:"Shots he took with a better option above the 90% cutoff"},
+    {label:"Times he was the better option",get:c=>c.p.trk?c.p.trk.best:null,fmt:v=>Math.round(v)},
+    {label:"Overlooked when better",get:c=>c.p.trk?c.p.trk.overlooked:null,fmt:v=>Math.round(v),
+     title:"Times he was the better option on a flagged shot"});
+  body.append(card("Side by side",cmpTable(P.map(c=>({...c,name:c.p.name})),rows),
+    anyTrk?el("p",{class:"note",text:"Tracking counts come from the ten tracked games only; a single-digit count is an anecdote, not a rate."}):null));
+
+  const lp=D.league.zone_price;
+  const chart=dotRows({rows:ZONES.map(z=>({key:z.key,label:z.label})),
+    series:P.map(c=>({name:c.p.name,shape:c.shape,c:c.c,
+      values:Object.fromEntries(ZONES.map(z=>[z.key,c.p.zones[z.key]&&c.p.zones[z.key].att>0?c.p.zones[z.key].value:null]))})),
+    tick:lp, fmt:v=>v.toFixed(2), lo:null,
+    tipFn:(s,r,v)=>{const p=P.find(c=>c.p.name===s.name).p;const q=p.zones[r.key];
+      return `<b>${s.name}</b><br>${r.label}: ${n2(v)} pts / attempt<br><span style="opacity:.75">${q.att} attempts · league ${n2(lp[r.key])}</span>`;}});
+  body.append(el("div",{class:"grid-2"},
+    card("Price by zone",legend(P.map(c=>({shape:c.shape,c:c.c,label:c.p.name}))),
+      el("p",{class:"panel-cap",text:"Expected points per attempt, shrunk toward the league rate where his sample is thin. Tick: league rate. A missing mark means he took no shots there."}),chart),
+    card("Attempts by zone",cmpTable(P.map(c=>({...c,name:c.p.name})),
+      ZONES.map(z=>({label:z.label,get:c=>c.p.zones[z.key]?c.p.zones[z.key].att:0,fmt:v=>Math.round(v)}))))));
+}
+
+/* ============================================================ model */
+function renderModel(){
+  const M=D.model, body=$("#model-body"); body.innerHTML="";
+  const lab=k=>M.labels[k]||k;
+  const shotBest=[...M.shot].sort((a,b)=>a.MAE-b.MAE)[0], teamBest=[...M.team].sort((a,b)=>a.MAE-b.MAE)[0];
+  const lmS=M.shot.find(m=>m.model==="pred_lm"), lmT=M.team.find(m=>m.model==="pred_lm");
+  const pct=(a,b)=>((b-a)/b*100).toFixed(1)+"%";
+
+  body.append(el("div",{class:"note-box",html:
+    "<b>The best model depends on what it is for.</b> At the shot level the "+lab(shotBest.model).toLowerCase()+
+    " has the lowest error ("+pct(shotBest.MAE,lmS.MAE)+" below linear regression). Summed to team-games, "+
+    lab(teamBest.model).toLowerCase()+" wins. The season extension in Stage 8 predicts team totals, so it keeps "+
+    lab(teamBest.model).toLowerCase()+"."}));
+
+  body.append(el("div",{class:"tiles"},
+    tile("Shots modelled",M.n_shots.toLocaleString(),M.n_games+" games, left out one at a time"),
+    tile("No loss",pc(M.zero_share),"of shots — the best option was taken"),
+    tile("Mean loss",M.mean_loss.toFixed(3),"points per shot · max "+M.max_loss.toFixed(3)),
+    tile("Linear R²",M.r2.toFixed(3),"in sample · adjusted "+M.adj_r2.toFixed(3))));
+  if(M.dropped_na) body.append(el("p",{class:"note",style:"margin:-4px 0 14px",
+    text:M.dropped_na+" shots with a missing contest flag are left out, as in the comparison Rmd. All of them are two-point attempts, so the sample is slightly short on twos."}));
+
+  // distribution
+  const hmax=Math.max(...M.hist.map(h=>h.n));
+  const hsvg=S("svg",{class:"chart",viewBox:"0 0 560 210",role:"img","aria-label":"Distribution of allocation loss"});
+  const HW=(560-60)/M.hist.length;
+  const ht=niceTicks(0,hmax,4);
+  for(const v of ht.ticks){const y=180-v/ht.hi*160;
+    hsvg.append(S("line",{class:"grid",x1:44,x2:556,y1:y,y2:y}),S("text",{x:38,y:y+4,"text-anchor":"end",text:Math.round(v).toLocaleString()}));}
+  M.hist.forEach((h,i)=>{const hh=h.n/ht.hi*160,x0=50+i*HW;
+    const r=S("rect",{x:x0+2,y:180-hh,width:HW-4,height:Math.max(hh,0),rx:4,fill:i===0?"var(--accent)":"var(--s4)"});
+    tipOn(r,`<b>${h.lo.toFixed(3)}–${h.hi.toFixed(3)}</b><br>${h.n} shots · ${pc(h.n/M.n_shots)}`);
+    hsvg.append(r,S("text",{x:x0+HW/2,y:196,"text-anchor":"middle",text:h.lo.toFixed(h.lo<0.1?3:2)}),
+      S("text",{class:"val",x:x0+HW/2,y:180-hh-5,"text-anchor":"middle",text:h.n}));});
+  hsvg.append(S("text",{x:300,y:209,"text-anchor":"middle",text:"allocation loss, points per shot (bin start)"}));
+
+  // MAE, two panels
+  const maePanel=(arr,unit)=>{const best=Math.min(...arr.map(m=>m.MAE)),mx=Math.max(...arr.map(m=>m.MAE));
+    return el("div",{class:"bars fixed",style:"--lw:118px;--vw:96px"},[...arr].sort((a,b)=>a.MAE-b.MAE).map(m=>{
+      const row=el("div",{class:"bar-row"},el("div",{class:"bar-label",text:lab(m.model)}),
+        el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*m.MAE/mx).toFixed(1)+"%;background:"+
+          (m.model==="pred_lm"?"var(--accent)":"var(--s4)")})),
+        el("div",{class:"bar-val",html:"<b>"+m.MAE.toFixed(4)+"</b>"+(m.MAE===best?" · best":"")}));
+      tipOn(row,`<b>${lab(m.model)}</b><br>MAE ${m.MAE.toFixed(4)} ${unit}<br>RMSE ${m.RMSE.toFixed(4)} · r ${m.Correlation.toFixed(3)}`);
+      return row;}));};
+  body.append(el("div",{class:"grid-2",style:"align-items:start"},
+    card("Distribution of allocation loss",el("p",{class:"panel-cap",text:"Heavily concentrated at zero. That spike is why a two-part model — does loss happen, and if so how much — is a natural thing to try."}),hsvg),
+    el("div",{class:"stack"},
+      card("Error per shot",el("p",{class:"panel-cap",text:"Mean absolute error, out of sample, points per shot. Linear regression highlighted."}),maePanel(M.shot,"pts / shot")),
+      card("Error per team-game",el("p",{class:"panel-cap",text:"The same predictions summed to each team's game, points per game."}),maePanel(M.team,"pts / team-game")))));
+
+  // full metrics table with a level toggle
+  const mtWrap=el("div");
+  const seg=el("span",{class:"seg",role:"group","aria-label":"Prediction level"},
+    el("button",{type:"button","data-k":"shot","aria-pressed":"true",text:"Per shot"}),
+    el("button",{type:"button","data-k":"team","aria-pressed":"false",text:"Per team-game"}));
+  const drawMT=k=>{mtWrap.innerHTML="";
+    const arr=M[k], cols=[["MAE","MAE",4],["RMSE","RMSE",4],["Correlation","r",3],["R_squared","R²",3],["Bias","Bias",4]];
+    if(k==="shot") cols.push(["Negative","Neg. preds",0]);
+    const t=el("table",{});
+    t.append(el("thead",{},el("tr",{},el("th",{class:"static",text:"Model"}),cols.map(c=>el("th",{class:"static",style:"text-align:right",text:c[1]})))));
+    t.append(el("tbody",{},[...arr].sort((a,b)=>a.RMSE-b.RMSE).map(m=>el("tr",{class:m.model==="pred_lm"?"metric-hi":""},
+      el("td",{text:lab(m.model)}),cols.map(c=>el("td",{class:"num",
+        text:m[c[0]]==null?"–":c[2]?(+m[c[0]]).toFixed(c[2]):Math.round(m[c[0]])}))))));
+    mtWrap.append(el("div",{class:"table-wrap"},t));};
+  seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));drawMT(b.dataset.k);});
+  drawMT("shot");
+  body.append(card("All metrics",el("div",{class:"sortbar",style:"margin:0 0 12px"},seg),mtWrap,
+    el("p",{class:"note",text:"Clipping linear predictions at zero removes the negative predictions but adds bias when they are summed: shot-level accuracy improves, team totals get worse."})));
+
+  // calibration: predicted vs tracked, team-game level
+  const calWrap=el("div");
+  const segC=el("span",{class:"seg",role:"group","aria-label":"Model"},
+    ["pred_lm","pred_twopart","pred_rf"].map((k,i)=>el("button",{type:"button","data-k":k,"aria-pressed":String(i===0),text:lab(k)})));
+  const drawCal=k=>{calWrap.innerHTML="";
+    const pts=M.team_games.filter(g=>g[k]!=null);
+    const all=pts.flatMap(g=>[g.actual,g[k]]), mx=niceMax(Math.max(...all)*1.05), mn=Math.min(0,...all);
+    const W=420,H=380,L=46,B=40,T0=12,R0=14, sx=v=>L+(v-mn)/(mx-mn)*(W-L-R0), sy=v=>H-B-(v-mn)/(mx-mn)*(H-B-T0);
+    const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Predicted against tracked loss per team-game",style:"max-width:440px;margin:0 auto"});
+    for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4;
+      svg.append(S("line",{class:"grid",x1:L,x2:W-R0,y1:sy(v),y2:sy(v)}),S("text",{x:L-6,y:sy(v)+4,"text-anchor":"end",text:v.toFixed(1)}),
+        S("line",{class:"grid",y1:T0,y2:H-B,x1:sx(v),x2:sx(v)}),S("text",{x:sx(v),y:H-B+16,"text-anchor":"middle",text:v.toFixed(1)}));}
+    svg.append(S("line",{x1:sx(mn),y1:sy(mn),x2:sx(mx),y2:sy(mx),stroke:"var(--muted)","stroke-dasharray":"5 4","stroke-width":1.5}),
+      S("text",{x:W-R0-4,y:sy(mx)+16,"text-anchor":"end",text:"perfect"}),
+      S("text",{x:(L+W-R0)/2,y:H-6,"text-anchor":"middle",text:"predicted loss, pts per team-game"}),
+      S("text",{x:12,y:(T0+H-B)/2,"text-anchor":"middle",transform:`rotate(-90 12 ${(T0+H-B)/2})`,text:"tracked loss"}));
+    pts.forEach(g=>{const c=mark("circle",sx(g[k]),sy(g.actual),5.5,"var(--accent)",{"stroke-width":1.5});
+      const tn=(teamsBy[g.team]||{}).name||g.team_name||g.team;
+      tipOn(c,`<b>${tn}</b><br>tracked ${n2(g.actual)} · predicted ${n2(g[k])}`); svg.append(c);});
+    // calibration slope: regress tracked on predicted
+    const n=pts.length, mxp=pts.reduce((a,g)=>a+g[k],0)/n, mya=pts.reduce((a,g)=>a+g.actual,0)/n;
+    let sxy=0,sxx=0; pts.forEach(g=>{sxy+=(g[k]-mxp)*(g.actual-mya); sxx+=(g[k]-mxp)**2;});
+    const slope=sxx?sxy/sxx:NaN, bias=mxp-mya;
+    const good=Math.abs(slope-1)<0.35&&Math.abs(bias)<0.25;
+    calWrap.append(el("div",{class:"changed"},
+      el("span",{class:"status "+(good?"ok":"bad"),html:(good?"✓ ":"⚠ ")+"slope "+slope.toFixed(2)+" · bias "+(bias>=0?"+":"")+bias.toFixed(2)}),
+      el("span",{class:"dim",text:"A calibrated model has slope near 1 and bias near 0. Slope below 1 means predictions are too spread out; above 1, too compressed."})),svg);};
+  segC.querySelectorAll("button").forEach(b=>b.onclick=()=>{segC.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));drawCal(b.dataset.k);});
+  drawCal("pred_lm");
+
+  const ct=el("table",{});
+  ct.append(el("thead",{},el("tr",{},["Term","Estimate","SE","p"].map((h,i)=>el("th",{class:"static",style:i?"text-align:right":null,text:h})))));
+  ct.append(el("tbody",{},M.coef.map(c=>el("tr",{},el("td",{text:c.term}),
+    el("td",{class:"num"+(c.p<0.05?" em":""),text:c.est.toFixed(4)}),el("td",{class:"num",text:c.se.toFixed(4)}),
+    el("td",{class:"num",text:c.p<0.001?"<0.001":c.p.toFixed(3)})))));
+  const imx=Math.max(...M.importance.map(i=>i.v));
+  body.append(el("div",{class:"grid-2"},
+    card("Calibration against tracked results",el("div",{class:"sortbar",style:"margin:0 0 10px"},segC),calWrap,
+      el("p",{class:"note",text:M.n_team_games+" team-games, each predicted by a model that never saw that game."})),
+    el("div",{class:"stack"},
+      card("Linear regression coefficients",el("p",{class:"panel-cap",text:"Points of loss per shot relative to a restricted-area attempt. Bold: p < 0.05."}),el("div",{class:"table-wrap"},ct)),
+      card("Random forest importance",el("p",{class:"panel-cap",text:"Permutation importance (% increase in MSE). Predictive contribution, not causation."}),
+        el("div",{class:"bars fixed",style:"--lw:118px"},M.importance.map(i=>el("div",{class:"bar-row"},el("div",{class:"bar-label",text:i.term}),
+          el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*Math.max(i.v,0)/imx).toFixed(1)+"%"})),
+          el("div",{class:"bar-val",html:"<b>"+i.v.toFixed(1)+"</b>"}))))))));
+  if(M.fixture) body.prepend(el("div",{class:"banner"},el("span",{text:"⚠"}),
+    el("span",{html:"<b>Sample model results.</b> Shaped on the comparison Rmd's reported numbers; the real ones are computed by <code>export_bundle.R</code>."})));
+}
+
+/* ============================================================ impact */
+// Stage 8 in the browser: the equimarginal tests and rank simulation as R
+// exported them, and the reallocation optimizer re-run live (engine.js).
+let IE=null;
+const imp={team:null,scenario:"who",kappa:0.1,cap:1.5,mk:false,stand:"alone",close:null,eff:"value_mk",timer:null};
+const IMP_DEF={kappa:0.1,cap:1.5};
+const ZORD6=["Restricted area","Lane","Mid-range","Corner 3","Wing 3","Top 3"];
+const SCN=[
+  {k:"who", label:"Who shoots", help:"Every zone keeps its shot total; only who takes them changes."},
+  {k:"peer",label:"Peer range", help:"Zone totals may move within the 10th–90th percentile of the league's shot profiles."},
+  {k:"free",label:"Free mix",   help:"Any zone may grow by up to 20% of its actual total."}];
+const scnOf=k=>SCN.find(s=>s.k===k)||SCN[0];
+const tName=id=>(teamsBy[id]||{}).name||((IE&&IE.byId[id])||{}).name||id;
+const iName=pid=>((D.impact&&D.impact.names)||{})[pid]||(playersBy[pid]||{}).name||("Player "+pid);
+const sgn=(v,d=2)=>{if(!Number.isFinite(v))return "–";const a=Math.abs(v).toFixed(d);
+  return (+a===0?"":v>0?"+":"−")+a;};
+const fx=(v,d=2)=>{if(!Number.isFinite(v))return "–";const a=Math.abs(v).toFixed(d);return (+a===0||v>0?"":"−")+a;};
+const secHead=(n,title,text)=>el("div",{class:"sec-head"},el("div",{class:"sec-n",text:n}),
+  el("h2",{text:title}),text?el("p",{text}):null);
+function segOf(items,cur,on,label){
+  const s=el("span",{class:"seg",role:"group","aria-label":label},
+    items.map(i=>el("button",{type:"button","data-k":i.k,"aria-pressed":String(i.k===cur),text:i.label})));
+  s.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    s.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));on(b.dataset.k);});
+  return s;
+}
+const impOpts=()=>({scenario:imp.scenario,kappa:imp.kappa,usageCap:imp.cap,prices:imp.mk?"value_mk":"value"});
+const zoneLine=(st,L)=>{ // which side of each line a rank sits on
+  if(!L) return "";
+  return st<=L.home?"home court":st<=L.playoff?"playoffs":st>=L.relegate?"relegation":"mid-table";
+};
+
+// efficiency of the actual pairing of shots and shooters, from R's rearrange() rows
+function effTable(prices){
+  const R=D.impact.equi.rr, fm=D.impact.consts.scale_fm, n=R.team.length;
+  const byT={}, byZ={};
+  for(let i=0;i<n;i++){ if(R.prices[i]!==prices) continue;
+    const t=byT[R.team[i]]=byT[R.team[i]]||{a:0,b:0,r:0,games:R.games[i],cells:0};
+    t.a+=R.actual[i]; t.b+=R.best[i]; t.r+=R.random[i]; t.cells++;
+    const z=byZ[R.zone[i]]=byZ[R.zone[i]]||{a:0,b:0,r:0,games:0,cells:0};
+    z.a+=R.actual[i]; z.b+=R.best[i]; z.r+=R.random[i]; z.games+=R.games[i]; z.cells++; }
+  const fin=(o,g)=>({eff:(o.a-o.r)/(o.b-o.r), gap:(o.b-o.a)*fm/g, cells:o.cells});
+  const teams=Object.entries(byT).map(([id,o])=>Object.assign({id},fin(o,o.games)));
+  const zones=Object.entries(byZ).map(([zone,o])=>Object.assign({zone},fin(o,o.games)));
+  const lg=(D.impact.equi.rr_league||[]).find(r=>r.prices===prices);
+  return {teams,zones,league:lg?lg.efficiency:null,league_gap:lg?lg.gap_per_team_game:null};
+}
+
+function renderImpact(arg){
+  const I=D.impact;
+  if(!IE) IE=SAEngine.prepareImpact(I);
+  if(arg&&IE.byId[arg]) imp.team=arg;
+  if(!imp.team||!IE.byId[imp.team]) imp.team=IE.byId[I.consts.example_team]?I.consts.example_team:I.teams[0].id;
+  const closeTeams=(I.close&&I.close.teams)||[];
+  if(!imp.close||!closeTeams.some(t=>t.id===imp.close))
+    imp.close=(closeTeams.find(t=>t.id===imp.team)||closeTeams[0]||{}).id||null;
+
+  const body=$("#impact-body"); body.innerHTML="";
+  if(I.fixture) body.append(el("div",{class:"banner"},el("span",{text:"⚠"}),
+    el("span",{html:"<b>Sample impact results.</b> Built by <code>scripts/make_fixture_impact.mjs</code> from the sample rosters. The real ones come from <code>cache/impact.rds</code>, written by the Rmd\u2019s Export section."})));
+
+  const P={};
+  body.append(impHeadline(I));
+  if(I.equi){
+    body.append(secHead("Test 1 · Equimarginal","Do teams give their better options more shots?",
+      "A team gets the most from its shots when the next shot is worth the same whoever takes it. If a better option gets fewer shots than a worse one, moving a shot raises points. Three checks: does volume follow value, does it follow value within each zone, and how much of the best possible pairing of shots and shooters each team captures."));
+    body.append(P.equi=el("div"));
+  }
+  if(I.ranks){
+    body.append(secHead("Test 2 · Uncertainty","Is the ranking real?",
+      "The season model's coefficients drawn "+(I.ranks.draws||4000).toLocaleString()+" times from their sampling distribution, every team re-ranked on each draw. Rank 1 loses the most to allocation per 100 possessions."));
+    body.append(P.ranks=el("div"));
+  }
+  body.append(secHead("Optimizer","Reallocate the shots",
+    "The Stage 8 optimizer, running here. It hands out the team's season shots one at a time, each to the option whose next shot is worth most. A player's shots lose value as he takes more (the decline), no player goes past the usage cap, and the scenario sets how far the zone mix may move."));
+  body.append(P.ctl=el("div"), P.opt=el("div"));
+  const hasStand=!!(I.wins&&I.wins.standings&&I.wins.standings.length);
+  if(hasStand){
+    body.append(secHead("Wins","What it would have meant in the standings",
+      "Points per game become wins through the league's own relationship between margin and winning. Uses the optimizer settings above, applied to every team."));
+    body.append(P.stand=el("div"));
+  }
+  if(hasStand&&closeTeams.length){
+    body.append(secHead("Close games","The losses that flip",
+      "A loss turns into a win when the gain is larger than the margin. Game-to-game variation means a gain smaller than the margin can still flip it, so each loss also gets a probability."));
+    body.append(P.close=el("div"));
+  }
+  if(D.sample){
+    body.append(secHead("Sample size","How much would more games change this?",
+      "The tracked allocation loss rests on ten games: twenty team-games, one or two per team. Four checks from the Rmd\u2019s Sample size section: whether the estimate grows with more games, whether the ten games are typical, how much any one game moves the numbers, and whether teams differ beyond their shot mix."));
+    body.append(P.sample=el("div"));
+  }
+
+  const redrawTeam=()=>{ if(P.equi) drawEqui(P.equi); if(P.ranks) drawRanks(P.ranks); if(P.sample) impSample(P.sample); drawOpt(); };
+  const schedule=()=>{P.opt.classList.add("busy"); if(P.stand)P.stand.classList.add("busy");
+    clearTimeout(imp.timer); imp.timer=setTimeout(drawOpt,110);};
+  function drawOpt(){
+    P.opt.classList.remove("busy"); if(P.stand)P.stand.classList.remove("busy");
+    const r=IE.run(imp.team,Object.assign(impOpts(),{detail:true}));
+    impOptimizerOut(P.opt,r);
+    let gains=null;
+    if(P.stand){ gains={}; IE.league(impOpts()).forEach(g=>{gains[g.id]=g.gain_pg;}); impStandings(P.stand,gains); }
+    if(P.close) impClose(P.close,gains||{[imp.team]:r.gain_pg});
+  }
+  impControls(P.ctl,{onTeam:id=>{imp.team=id;
+      if(closeTeams.some(t=>t.id===id)) imp.close=id;
+      history.replaceState(null,"","#/impact/"+encodeURIComponent(id)); redrawTeam();},
+    onChange:schedule});
+  redrawTeam();
+}
+
+/* ---------------------------------------------------------- headline */
+function impHeadline(I){
+  const S=I.scale, W=I.wins, wrap=el("div");
+  if(S) wrap.append(el("div",{class:"tiles"},
+    tile("Allocation loss",S.season_rate.toFixed(2),"pts per team-game, league-wide · about "+Math.round(S.season_rate*S.season_games)+" a season"),
+    tile("High-confidence share",pc(S.share_conf),"of the ten-game loss sits on shots above 90%"),
+    tile("Half of those fixed",S.half_conf_pg.toFixed(2),"pts per game"+(W?" · "+(S.half_conf_pg*W.wins_per_pt).toFixed(2)+" wins a season":"")),
+    W?tile("Wins per point",W.wins_per_pt.toFixed(2),"per point of margin a game, over "+W.games+" games · R² "+W.r2.toFixed(2)):null));
+
+  // why a small number still matters: how close the table was at each line
+  const st=W&&W.standings, L=W&&W.lines;
+  const why=el("div",{class:"note-box"});
+  if(st&&L){
+    const at=p=>st.find(r=>r.pos===p);
+    const gapAt=p=>{const a=at(p),b=at(p+1);return a&&b?a.W-b.W:null;};
+    const lines=[["home court",L.home],["the playoffs",L.playoff],["relegation",L.relegate-1]]
+      .map(([nm,p])=>({nm,p,g:gapAt(p)})).filter(x=>x.g!=null);
+    const words=g=>g===0?"no wins — level, split on tiebreaks":g===1?"one win":g+" wins";
+    why.append(el("b",{text:"Why a fraction of a point matters. "}),
+      document.createTextNode(lines.map(x=>"At "+x.nm+" ("+ord(x.p)+" against "+ord(x.p+1)+") the gap was "+words(x.g)).join(". ")+". "),
+      document.createTextNode(S?"Fixing half the high-confidence misallocations is worth about "+(S.half_conf_pg*W.wins_per_pt).toFixed(1)+" wins a season — enough to cross a line where the table is that tight.":""));
+  } else why.append(el("b",{text:"Standings are off. "}),document.createTextNode("Set SHOW_STANDINGS = TRUE in export_bundle.R to show the wins and standings sections."));
+
+  let scen=null;
+  if(I.scen&&I.scen.length){
+    const t=el("table",{class:"imp-table"});
+    t.append(el("thead",{},el("tr",{},["Scenario","Pts / game","Pts / season","Wins","Recoverable"].map((h,i)=>
+      el("th",{class:"static",style:i?"text-align:right":null,text:h})))));
+    t.append(el("tbody",{},I.scen.map(r=>el("tr",{class:r.scenario==="Central"?"sel-row":"",title:r.basis},
+      el("td",{text:r.scenario}),el("td",{class:"num",text:n2(r.per_game)}),el("td",{class:"num",text:n1(r.season_points)}),
+      el("td",{class:"num",text:n2(r.season_wins)}),el("td",{class:"num",text:n2(r.recoverable_wins)})))));
+    scen=card("Season scenarios",el("p",{class:"panel-cap",text:"Sampling and modeling uncertainty kept apart (Stage 7B). Recoverable: half of the high-confidence misallocations fixed. Hover a row for its basis."}),
+      el("div",{class:"table-wrap"},t));
+  }
+  const extra=W&&Number.isFinite(W.cor_loss_winpct)?el("p",{class:"note",text:"Outside check: across teams, allocation loss per 100 possessions correlates "+
+    fx(W.cor_loss_scoring)+" with points scored and "+fx(W.cor_loss_winpct)+" with win percentage."}):null;
+  wrap.append(el("div",{class:"grid-2 lean-left-sm",style:"align-items:start"},el("div",{},why,extra),scen));
+  return wrap;
+}
+
+/* ---------------------------------------------------------- equimarginal */
+function drawEqui(box){
+  const I=D.impact, Q=I.equi; box.innerHTML="";
+  // 1. volume regression
+  const vt=el("table",{class:"imp-table"});
+  vt.append(el("thead",{},el("tr",{},["Prices","Interior","Jump shots","Reads as"].map((h,i)=>
+    el("th",{class:"static",style:i?"text-align:right":null,text:h})))));
+  const pct=b=>sgn(100*(Math.exp(0.1*b)-1),0)+"%";
+  vt.append(el("tbody",{},(Q.vol||[]).map(v=>el("tr",{class:v.prices==="value_mk"?"sel-row":""},
+    el("td",{text:v.prices==="value_mk"?"Makes only":"Original"}),
+    el("td",{class:"num",text:v.interior.toFixed(2)+" ± "+v.interior_se.toFixed(2)}),
+    el("td",{class:"num",text:v.jump.toFixed(2)+" ± "+v.jump_se.toFixed(2)}),
+    el("td",{class:"num",text:pct(v.interior)+" / "+pct(v.jump)})))));
+  const volCard=card("Does volume follow value?",
+    el("p",{class:"panel-cap",text:"Log attempts on shot value, with possessions, zone and team held fixed (± one SE). Reads as: extra attempts for an option worth 0.10 points more, interior / jump. Original prices are shrunk by volume, so a player's attempts help set his own price; makes-only prices are fit on makes and misses alone and break that loop."}),
+    el("div",{class:"table-wrap"},vt));
+
+  // 2. within-zone rank order
+  const wt=el("table",{class:"imp-table"});
+  wt.append(el("thead",{},el("tr",{},["Zone","Team-zones","Rank corr.","To the better half"].map((h,i)=>
+    el("th",{class:"static",style:i?"text-align:right":null,text:h})))));
+  wt.append(el("tbody",{},[...(Q.within||[])].sort((a,b)=>a.mean_cor-b.mean_cor).map(w=>el("tr",{},
+    el("td",{text:w.zone}),el("td",{class:"num",text:w.team_zones}),el("td",{class:"num",text:w.mean_cor.toFixed(2)}),
+    el("td",{class:"num",text:pc(w.share_top_half)})))));
+  const wCard=card("Within each zone",
+    el("p",{class:"panel-cap",text:"Team-zones with at least three options of ten or more attempts. Spearman correlation of makes-only value and attempts, and the share of attempts going to the better-valued half of the options. 0 and 50% would be no relationship."}),
+    el("div",{class:"table-wrap"},wt));
+
+  // 3. share of the best pairing captured, every team
+  const effBox=el("div");
+  const draw=()=>{effBox.innerHTML="";
+    const E=effTable(imp.eff), rows=[...E.teams].sort((a,b)=>b.eff-a.eff);
+    const W=560,RH=21,PT=6,PB=42,L=162,R=16,H=PT+rows.length*RH+PB;
+    const lo=Math.min(0,...rows.map(r=>r.eff)), hi=Math.max(1,...rows.map(r=>r.eff));
+    const nt=niceTicks(lo,hi,5), x=v=>L+(v-nt.lo)/(nt.hi-nt.lo)*(W-L-R);
+    const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Share of the best possible pairing captured, by team"});
+    nt.ticks.forEach(v=>svg.append(S("line",{class:"grid",x1:x(v),x2:x(v),y1:PT,y2:H-PB+4}),
+      S("text",{x:x(v),y:H-PB+17,"text-anchor":"middle",text:Math.round(v*100)+"%"})));
+    if(E.league!=null) svg.append(S("line",{x1:x(E.league),x2:x(E.league),y1:PT,y2:H-PB+4,stroke:"var(--muted)","stroke-dasharray":"4 3","stroke-width":1.4}),
+      S("text",{x:x(E.league)+4,y:PT+9,text:"league "+Math.round(E.league*100)+"%"}));
+    rows.forEach((r,i)=>{const cy=PT+i*RH+RH/2, on=r.id===imp.team;
+      svg.append(S("text",{class:"lbl",x:L-10,y:cy+4,"text-anchor":"end",text:tName(r.id),"font-weight":on?"700":null}),
+        S("line",{x1:x(nt.lo),x2:x(r.eff),y1:cy,y2:cy,stroke:on?"var(--accent)":"var(--line)","stroke-width":on?2:1.5}));
+      const m=mark("circle",x(r.eff),cy,on?6:4.5,on?"var(--accent)":"var(--s4)",{"stroke-width":1.5});
+      tipOn(m,`<b>${tName(r.id)}</b><br>captured ${pc(r.eff)} of the best pairing<br>${r.gap.toFixed(2)} pts per game left · ${r.cells} team-zones`);
+      svg.append(m);});
+    svg.append(S("text",{x:(L+W-R)/2,y:H-2,"text-anchor":"middle",text:"0% = a random pairing · 100% = the best possible"}));
+    effBox.append(el("div",{class:"chart-scroll"},svg));
+    const me=E.teams.find(t=>t.id===imp.team);
+    if(me) effBox.append(el("p",{class:"note",text:tName(imp.team)+" captures "+pc(me.eff)+", leaving "+me.gap.toFixed(2)+
+      " points a game between its actual pairing and the best one"+(E.league_gap!=null?" (league "+E.league_gap.toFixed(2)+")":"")+"."}));
+  };
+  const effCard=card("Share of the best pairing captured",
+    el("div",{class:"seg-row"},segOf([{k:"value_mk",label:"Makes-only prices"},{k:"value",label:"Original prices"}],imp.eff,k=>{imp.eff=k;draw();zoneDraw();},"Prices")),
+    el("p",{class:"panel-cap",text:"Within each team and zone, the points from who actually took the shots, against a random assignment of the same shots (0%) and the best one, most shots to the best shooter (100%)."}),
+    effBox);
+  draw();
+
+  // 4. where the gap is, by zone
+  const zBox=el("div");
+  const zoneDraw=()=>{zBox.innerHTML="";const E=effTable(imp.eff), z=[...E.zones].sort((a,b)=>b.gap-a.gap);
+    const mx=Math.max(...z.map(r=>r.gap),0)||1;
+    zBox.append(el("div",{class:"bars fixed",style:"--lw:128px;--vw:132px"},z.map(r=>{
+      const row=el("div",{class:"bar-row"},el("div",{class:"bar-label",text:r.zone}),
+        el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*Math.max(r.gap,0)/mx).toFixed(1)+"%"})),
+        el("div",{class:"bar-val",html:"<b>"+r.gap.toFixed(3)+"</b> · "+pc(r.eff)}));
+      tipOn(row,`<b>${r.zone}</b><br>${r.gap.toFixed(3)} pts per team-game left<br>${pc(r.eff)} of the best pairing captured · ${r.cells} team-zones`);
+      return row;})));};
+  zoneDraw();
+  const zCard=card("Where the gap is",el("p",{class:"panel-cap",text:"Points per team-game between the actual and the best pairing, by zone, with the share captured."}),zBox);
+
+  box.append(el("div",{class:"grid-2",style:"align-items:start"},el("div",{class:"stack"},volCard,wCard,zCard),effCard));
+}
+
+/* ---------------------------------------------------------- ranks */
+function drawRanks(box){
+  const R=D.impact.ranks; box.innerHTML="";
+  const rows=[...R.teams].sort((a,b)=>a.med_rank-b.med_rank), nT=rows.length;
+  const W=560,RH=21,PT=6,PB=42,L=162,Rm=16,H=PT+nT*RH+PB;
+  const x=v=>L+(v-1)/(nT-1||1)*(W-L-Rm);
+  const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Allocation-loss rank with 90% interval, by team"});
+  for(let v=1;v<=nT;v++) if(v===1||v%3===0||v===nT) svg.append(S("line",{class:"grid",x1:x(v),x2:x(v),y1:PT,y2:H-PB+4}),
+    S("text",{x:x(v),y:H-PB+17,"text-anchor":"middle",text:v}));
+  rows.forEach((r,i)=>{const cy=PT+i*RH+RH/2, on=r.id===imp.team;
+    svg.append(S("text",{class:"lbl",x:L-10,y:cy+4,"text-anchor":"end",text:tName(r.id),"font-weight":on?"700":null}),
+      S("line",{x1:x(r.lo_rank),x2:x(r.hi_rank),y1:cy,y2:cy,stroke:on?"var(--accent-line)":"var(--s2)","stroke-width":7,"stroke-linecap":"round"}));
+    const m=mark("circle",x(r.med_rank),cy,on?6:4.5,on?"var(--accent)":"var(--s5)",{"stroke-width":1.5});
+    tipOn(m,`<b>${tName(r.id)}</b><br>median rank ${r.med_rank} · 90% range ${r.lo_rank}–${r.hi_rank}<br>top 3 in ${pc(r.p_top3)} of draws · bottom 3 in ${pc(r.p_bottom3)}<br>${r.per100.toFixed(2)} per 100 poss. (${r.per100_lo.toFixed(2)}–${r.per100_hi.toFixed(2)})`);
+    svg.append(m);});
+  svg.append(S("text",{x:(L+W-Rm)/2,y:H-2,"text-anchor":"middle",text:"rank by allocation loss per 100 possessions · 1 = most"}));
+  const G=R.gap, me=R.teams.find(t=>t.id===imp.team);
+  const side=el("div",{class:"stack"},
+    el("div",{class:"tiles",style:"grid-template-columns:1fr;margin:0"},
+      tile("Highest against lowest",G.mid.toFixed(2),"per 100 possessions, "+tName(G.top)+" over "+tName(G.bottom)),
+      tile("95% interval",G.lo.toFixed(2)+" to "+G.hi.toFixed(2),pc(G.p_pos)+" of draws keep the order"),
+      me?tile(tName(imp.team),"rank "+me.med_rank,"90% range "+me.lo_rank+"–"+me.hi_rank+" · top 3 "+pc(me.p_top3)+" · bottom 3 "+pc(me.p_bottom3)):null),
+    el("p",{class:"note",style:"margin:0",text:"Wide bars mean the season model cannot separate those teams. The gap between the extremes is the test of whether team differences are real at all."}));
+  box.append(el("div",{class:"grid-2 lean-left",style:"align-items:start"},card("Allocation-loss rank, with 90% interval",el("div",{class:"chart-scroll"},svg)),side));
+}
+
+/* ---------------------------------------------------------- optimizer */
+function impControls(box,{onTeam,onChange}){
+  box.innerHTML="";
+  const sel=el("select",{class:"sel","aria-label":"Team"},[...D.impact.teams].sort((a,b)=>tName(a.id).localeCompare(tName(b.id)))
+    .map(t=>el("option",{value:t.id,text:tName(t.id)})));
+  sel.value=imp.team; sel.onchange=()=>onTeam(sel.value);
+  const scHelp=el("small",{text:scnOf(imp.scenario).help});
+  const seg=segOf(SCN,imp.scenario,k=>{imp.scenario=k;scHelp.textContent=scnOf(k).help;onChange();},"Scenario");
+  const slider=(label,key,lo,hi,step,f,help)=>{const out=el("span",{text:f(imp[key])});
+    const r=el("input",{type:"range",min:lo,max:hi,step,value:imp[key],"aria-label":label});
+    r.oninput=()=>{imp[key]=+r.value;out.textContent=f(imp[key]);onChange();};
+    return {row:el("div",{class:"ctl-row"},el("label",{},label,out),r,el("small",{text:help})),r,out};};
+  const k=slider("Decline (kappa)","kappa",0,0.5,0.05,v=>v.toFixed(2),
+    "How fast a player's shots lose value as he takes more: at double his actual volume his next shot is worth 2 × kappa points less. The Rmd reports 0.1 and 0.2.");
+  const c=slider("Usage cap","cap",1,2.5,0.1,v=>"×"+v.toFixed(1),
+    "No player takes more than this multiple of his actual shots. Default ×1.5.");
+  const mk=el("input",{type:"checkbox"}); mk.checked=imp.mk; mk.onchange=()=>{imp.mk=mk.checked;onChange();};
+  const reset=el("button",{class:"btn-ghost",type:"button",text:"Reset"});
+  reset.onclick=()=>{imp.kappa=IMP_DEF.kappa;imp.cap=IMP_DEF.cap;imp.mk=false;imp.scenario="who";
+    impControls(box,{onTeam,onChange});onChange();};
+  box.append(card(null,el("div",{class:"ctl-grid imp-ctl"},
+    el("div",{class:"ctl-row"},el("label",{},"Team"),sel,el("small",{text:"Bilbao Basket is the Rmd's worked example."})),
+    el("div",{class:"ctl-row"},el("label",{},"Scenario"),seg,scHelp),
+    el("div",{class:"ctl-row"},el("label",{style:"justify-content:flex-start;gap:8px"},mk,"Makes-only prices"),
+      el("small",{text:"Value options with prices fit on makes and misses alone, as the Rmd's robustness check does. Options without one drop out."})),
+    k.row,c.row,
+    el("div",{class:"ctl-row",style:"align-self:end"},reset))));
+}
+
+function chgCell(d,mx){
+  const w=84,h=12,c=w/2,len=Math.min(Math.abs(d)/(mx||1),1)*(c-2);
+  const svg=S("svg",{width:w,height:h,viewBox:`0 0 ${w} ${h}`,"aria-hidden":"true"},
+    S("line",{x1:c,x2:c,y1:0,y2:h,stroke:"var(--line)","stroke-width":1}),
+    Math.abs(d)>1e-9?S("rect",{x:d>0?c:c-len,y:2,width:Math.max(len,1),height:h-4,rx:2,fill:d>0?"var(--k1)":"var(--k2)"}):null);
+  return el("td",{class:"num"},el("span",{class:"chg"},svg,el("span",{class:Math.abs(d)<0.05?"dim":d>0?"delta-up":"delta-dn",text:Math.abs(d)<0.05?"0.0":sgn(d,1)})));
+}
+
+function impOptimizerOut(box,r){
+  box.innerHTML="";
+  if(!r){box.append(el("div",{class:"empty"},el("p",{text:"No options exported for this team."})));return;}
+  const W=D.impact.wins, wpp=W?W.wins_per_pt:null;
+  const moved=r.players.reduce((a,p)=>a+Math.abs(p.optimal-p.current),0)/2;
+  const warn=[];
+  if(!Number.isFinite(r.gain_pg)) warn.push("An option has no price, so the team total is undefined, as it would be in R.");
+  if(r.stalled) warn.push("The optimizer could not place every shot within these caps.");
+  if(r.missing&&r.missing.length) warn.push("No peer range for "+r.missing.join(", ")+"; those zones are left unbounded.");
+  if(Number.isFinite(r.gain_pg)&&r.gain_pg<-1e-9) warn.push("The gain is negative: with zones fixed, the optimizer fills them one at a time in alphabetical order (as optimize_bounded() does), so a strong decline can leave it short of the actual allocation.");
+  box.append(el("div",{class:"tiles"},
+    tile("Gain",sgn(r.gain_pg,2),"pts per game · "+scnOf(r.scenario).label.toLowerCase()+", kappa "+r.kappa.toFixed(2)),
+    tile("Over a season",Number.isFinite(r.gain_pg)?sgn(r.gain_pg*34,1):"–","pts"+(wpp?" · ≈ "+sgn(r.gain_pg*wpp,2)+" wins":"")),
+    tile("Expected points, these shots",n2(r.cur_pg)+" → "+n2(r.opt_pg),"per game, after the decline penalty"),
+    tile("Shots moved",moved.toFixed(1),"per game, of "+r.players.reduce((a,p)=>a+p.current,0).toFixed(1))));
+  if(warn.length) box.append(el("div",{class:"note-box",style:"margin:0 0 12px"},el("b",{text:"Note. "}),document.createTextNode(warn.join(" "))));
+
+  // players
+  const ps=[...r.players].sort((a,b)=>b.current-a.current), mx=Math.max(...ps.map(p=>Math.abs(p.optimal-p.current)),0.5);
+  const pt=el("table",{class:"imp-table"});
+  pt.append(el("thead",{},el("tr",{},["Player","Now","Optimal","Change","Value / shot"].map((h,i)=>
+    el("th",{class:"static",style:i?"text-align:right":null,text:h})))));
+  pt.append(el("tbody",{},ps.map(p=>el("tr",{},el("td",{text:iName(p.pid)}),el("td",{class:"num",text:p.current.toFixed(1)}),
+    el("td",{class:"num em",text:p.optimal.toFixed(1)}),chgCell(p.optimal-p.current,mx),
+    el("td",{class:"num",text:Number.isFinite(p.value_cur)?p.value_cur.toFixed(3):"–"})))));
+  const pCard=card("Shots per game, by player",el("p",{class:"panel-cap",text:"Season shots per game now and after reallocation. Value / shot: his current mix at the selected prices. A cut stops where his next shot is worth what his teammates' next shot would be — the breakpoint."}),
+    el("div",{class:"table-wrap"},pt));
+
+  // zones
+  const zt=el("table",{class:"imp-table"});
+  zt.append(el("thead",{},el("tr",{},["Zone","Now","Optimal","Allowed","League range"].map((h,i)=>
+    el("th",{class:"static",style:i?"text-align:right":null,text:h})))));
+  const zs=[...r.zones].sort((a,b)=>ZORD6.indexOf(a.zone)-ZORD6.indexOf(b.zone));
+  const rng=(a,b)=>a==null||b==null?"any":Math.abs(a-b)<0.05?a.toFixed(1):a.toFixed(1)+"–"+b.toFixed(1);
+  zt.append(el("tbody",{},zs.map(z=>el("tr",{},el("td",{text:z.zone}),el("td",{class:"num",text:z.current.toFixed(1)}),
+    el("td",{class:"num em",text:z.optimal.toFixed(1)}),el("td",{class:"num",text:rng(z.lo,z.hi)}),
+    el("td",{class:"num dim",text:rng(z.peer_lo,z.peer_hi)})))));
+  const zCard=card("Shots per game, by zone",el("p",{class:"panel-cap",text:"Allowed: the scenario's bounds. League range: the 10th–90th percentile of team shot shares, at this team's volume."}),
+    el("div",{class:"table-wrap"},zt));
+
+  box.append(el("div",{class:"grid-2 lean-left-sm",style:"align-items:start"},pCard,el("div",{class:"stack"},zCard,kappaCurve(r))));
+}
+function kappaCurve(r){
+  const ks=[...Array(11).keys()].map(i=>i*0.05);
+  const series=SCN.map((s,i)=>Object.assign({},s,SER[i],{pts:ks.map(k=>({k,g:IE.run(imp.team,Object.assign(impOpts(),{scenario:s.k,kappa:k})).gain_pg}))}));
+  const all=series.flatMap(s=>s.pts.map(p=>p.g)).filter(Number.isFinite);
+  const nt=niceTicks(Math.min(0,...all),Math.max(0.1,...all),4);
+  const W=420,H=230,L=44,B=34,T0=10,R0=74, sx=v=>L+v/0.5*(W-L-R0), sy=v=>H-B-(v-nt.lo)/(nt.hi-nt.lo)*(H-B-T0);
+  const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Gain against the decline, by scenario"});
+  nt.ticks.forEach(v=>svg.append(S("line",{class:"grid",x1:L,x2:W-R0,y1:sy(v),y2:sy(v)}),S("text",{x:L-6,y:sy(v)+4,"text-anchor":"end",text:v.toFixed(nt.step<0.1?2:1)})));
+  [0,0.1,0.2,0.3,0.4,0.5].forEach(v=>svg.append(S("text",{x:sx(v),y:H-B+15,"text-anchor":"middle",text:v.toFixed(1)})));
+  svg.append(S("line",{x1:sx(imp.kappa),x2:sx(imp.kappa),y1:T0,y2:H-B,stroke:"var(--muted)","stroke-dasharray":"4 3","stroke-width":1.3}),
+    S("text",{x:(L+W-R0)/2,y:H-3,"text-anchor":"middle",text:"decline (kappa)"}));
+  if(nt.lo<0) svg.append(S("line",{x1:L,x2:W-R0,y1:sy(0),y2:sy(0),stroke:"var(--muted)","stroke-width":1}));
+  series.forEach(s=>{const ok=s.pts.filter(p=>Number.isFinite(p.g));
+    svg.append(S("path",{d:"M"+ok.map(p=>sx(p.k).toFixed(1)+","+sy(p.g).toFixed(1)).join(" L"),fill:"none",stroke:s.c,"stroke-width":2}));
+    ok.forEach(p=>{const m=mark(s.shape,sx(p.k),sy(p.g),3.6,s.c,{"stroke-width":1.2});
+      tipOn(m,`<b>${s.label}</b><br>kappa ${p.k.toFixed(2)} · ${sgn(p.g,3)} pts per game`);svg.append(m);});
+    const last=ok[ok.length-1]; if(last) svg.append(S("text",{class:"lbl",x:sx(last.k)+8,y:sy(last.g)+4,text:s.label}));
+  });
+  return card("Gain against the decline",legend(series.map(s=>({shape:s.shape,c:s.c,label:s.label}))),svg,
+    el("p",{class:"note",style:"margin-top:8px",text:"Gain per game for "+tName(imp.team)+" at the selected usage cap and prices. Dashed: the selected decline."}));
+}
+
+/* ---------------------------------------------------------- standings */
+function impStandings(box,gains){
+  box.innerHTML="";
+  const W=D.impact.wins, L=W.lines, rows=IE.project(gains), nT=rows.length;
+  const mode=imp.stand, key=mode==="all"?"W_all":"W_alone", rk=mode==="all"?"rank_all":"rank_alone";
+  const seg=segOf([{k:"alone",label:"This team alone"},{k:"all",label:"Every team at once"}],mode,k=>{imp.stand=k;impStandings(box,gains);},"Projection");
+  // rows in final-table order, with a gap at each line for its label
+  const seps=[[L.home,"home court"],[L.playoff,"playoffs"],[L.relegate-1,"relegation"]].filter(s=>s[0]>0&&s[0]<nT);
+  const Wd=560,RH=21,GAP=14,PT=6,PB=40,Lw=196,R=52;
+  const gapsAbove=i=>seps.filter(s=>i>=s[0]).length;
+  const cyOf=i=>PT+i*RH+gapsAbove(i)*GAP+RH/2;
+  const H=PT+nT*RH+seps.length*GAP+PB;
+  const vals=rows.flatMap(r=>[r.W,r[key]]).filter(Number.isFinite);
+  const nt=niceTicks(Math.min(...vals)-0.5,Math.max(...vals)+0.5,6), x=v=>Lw+(v-nt.lo)/(nt.hi-nt.lo)*(Wd-Lw-R);
+  const svg=S("svg",{class:"chart",viewBox:`0 0 ${Wd} ${H}`,role:"img","aria-label":"Actual and projected wins by team"});
+  nt.ticks.forEach(v=>svg.append(S("line",{class:"grid",x1:x(v),x2:x(v),y1:PT,y2:H-PB+4}),S("text",{x:x(v),y:H-PB+17,"text-anchor":"middle",text:v})));
+  seps.forEach(([p,label])=>{const y=PT+p*RH+(gapsAbove(p)-1)*GAP+GAP/2+0.5;
+    svg.append(S("line",{x1:Lw-4,x2:Wd-R+4,y1:y,y2:y,stroke:"var(--muted)","stroke-dasharray":"4 3","stroke-width":1}),
+      S("text",{x:Lw-10,y:y+3.5,"text-anchor":"end","font-size":"10","letter-spacing":".06em",text:label.toUpperCase()}));});
+  rows.forEach((r,i)=>{const cy=cyOf(i), on=r.id===imp.team, nw=r[key], moved=r[rk]!==r.pos;
+    svg.append(S("text",{class:"lbl",x:Lw-10,y:cy+4,"text-anchor":"end","font-weight":on?"700":null,text:r.pos+". "+tName(r.id)+"  "+r.W+"–"+r.L}));
+    if(Number.isFinite(nw)&&Math.abs(nw-r.W)>0.02) svg.append(S("line",{x1:x(r.W),x2:x(nw),y1:cy,y2:cy,stroke:on?"var(--accent)":"var(--s4)","stroke-width":on?2.4:1.8}));
+    svg.append(S("circle",{cx:x(r.W),cy,r:4.2,fill:"var(--surface)",stroke:"var(--muted)","stroke-width":1.4}));
+    const m=mark("circle",x(nw),cy,on?5.5:4.2,on?"var(--accent)":"var(--s5)",{"stroke-width":1.4});
+    tipOn(m,`<b>${tName(r.id)}</b><br>${r.W} wins → ${n1(nw)} · ${ord(r.pos)} → ${ord(r[rk])}<br>gain ${sgn(r.gain_pg,2)} pts per game`+(mode==="all"?" (league average subtracted)":""));
+    svg.append(m);
+    if(moved) svg.append(S("text",{class:"val",x:Wd-4,y:cy+4,"text-anchor":"end",text:r.pos+"→"+r[rk]}));
+  });
+  svg.append(S("text",{x:(Lw+Wd-R)/2,y:H-3,"text-anchor":"middle",text:"regular-season wins · hollow actual, filled projected"}));
+  const cross=rows.filter(r=>zoneLine(r.pos,L)!==zoneLine(r[rk],L));
+  const me=rows.find(r=>r.id===imp.team);
+  const side=el("div",{class:"stack"},
+    card(null,el("div",{class:"seg-row"},seg),
+      el("p",{class:"panel-cap",style:"margin:0",text:mode==="all"?"Zero-sum: every team reallocates, so each moves by its gain relative to the league average. Total wins are unchanged.":"Each row on its own: that team reallocates and nobody else does."})),
+    me?el("div",{class:"tiles",style:"grid-template-columns:1fr;margin:0"},
+      tile(tName(me.id),n1(me[key])+" wins",ord(me.pos)+" → "+ord(me[rk])+" · "+sgn((me[key]-me.W),2)+" wins")):null,
+    card("Line crossings",cross.length?el("ul",{class:"cross-list",style:"margin:0"},cross.map(r=>el("li",{text:tName(r.id)+": "+zoneLine(r.pos,L)+" → "+zoneLine(r[rk],L)+" ("+ord(r.pos)+" → "+ord(r[rk])+")"}))):
+      el("p",{class:"dim",style:"margin:0;font-size:13px",text:"No team crosses a line at these settings."})),
+    el("p",{class:"note",style:"margin:0",text:"Projected = actual + gain × "+W.wins_per_pt.toFixed(2)+" wins per point. Ties keep the final table's order, which carries the real head-to-head tiebreaks. 1–"+L.home+" home court, 1–"+L.playoff+" playoffs, "+L.relegate+"–"+nT+" relegated."}));
+  box.append(el("div",{class:"grid-2 lean-left",style:"align-items:start"},card("Wins, actual and projected",el("div",{class:"chart-scroll"},svg)),side));
+}
+
+/* ---------------------------------------------------------- close games */
+function impClose(box,gains){
+  box.innerHTML="";
+  const C=D.impact.close, wpp=D.impact.wins.wins_per_pt;
+  const T=C.teams.find(t=>t.id===imp.close)||C.teams[0];
+  const gain=gains[T.id]!=null?gains[T.id]:IE.run(T.id,impOpts()).gain_pg;
+  const G=IE.flips(T.games,gain,C.tau);
+  const losses=G.filter(g=>g.loss).sort((a,b)=>b.margin-a.margin);
+  const det=losses.filter(g=>g.flip_det).length, exp=losses.reduce((a,g)=>a+g.flip_prob,0);
+  const seg=segOf(C.teams.map(t=>({k:t.id,label:tName(t.id)})),T.id,k=>{imp.close=k;impClose(box,gains);},"Team");
+  const SHOW=12, shown=losses.slice(0,SHOW), rest=losses.slice(SHOW);
+  const Wd=560,RH=24,PT=18,PB=40,Lw=170,R=96,H=PT+Math.max(shown.length,1)*RH+PB;
+  const mx=Math.max(10,...shown.map(g=>-g.margin),Number.isFinite(gain)?gain:0);
+  const nt=niceTicks(0,mx,5), x=v=>Lw+v/nt.hi*(Wd-Lw-R);
+  const svg=S("svg",{class:"chart",viewBox:`0 0 ${Wd} ${H}`,role:"img","aria-label":"Closest losses against the per-game gain"});
+  nt.ticks.forEach(v=>svg.append(S("line",{class:"grid",x1:x(v),x2:x(v),y1:PT,y2:H-PB+4}),S("text",{x:x(v),y:H-PB+17,"text-anchor":"middle",text:v})));
+  const fmtD=d=>{const t=new Date(d+"T12:00:00");return isNaN(t)?d:t.toLocaleDateString(undefined,{day:"numeric",month:"short"});};
+  shown.forEach((g,i)=>{const cy=PT+i*RH+RH/2, m=-g.margin;
+    svg.append(S("text",{class:"lbl",x:Lw-10,y:cy+4,"text-anchor":"end",text:g.opponent+" · "+fmtD(g.date)}));
+    const r=S("rect",{x:x(0),y:cy-6,width:Math.max(x(m)-x(0),2),height:12,rx:3,fill:g.flip_det?"var(--accent)":"var(--s3)"});
+    tipOn(r,`<b>${g.opponent}, ${g.date}</b><br>lost by ${m}<br>P(flip) ${pc(g.flip_prob)}${g.flip_det?" · within the gain":""}`);
+    svg.append(r,S("text",{class:"val",x:Wd-4,y:cy+4,"text-anchor":"end",text:"lost by "+m+" · "+Math.round(100*g.flip_prob)+"%"}));});
+  if(Number.isFinite(gain)&&gain>0) svg.append(S("line",{x1:x(gain),x2:x(gain),y1:PT-14,y2:H-PB+4,stroke:"var(--ink)","stroke-dasharray":"4 3","stroke-width":1.4}),
+    S("text",{x:x(gain)+4,y:PT-6,fill:"var(--ink)",text:"gain "+gain.toFixed(2)}));
+  svg.append(S("text",{x:(Lw+Wd-R)/2,y:H-3,"text-anchor":"middle",text:"losing margin, points · closest first"}));
+  const side=el("div",{class:"stack"},
+    card(null,el("div",{class:"seg-row",style:"margin:0"},seg)),
+    el("div",{class:"tiles",style:"grid-template-columns:repeat(2,minmax(0,1fr));margin:0"},
+      tile("Losses",String(losses.length),"of "+G.length+" games"),
+      tile("Within the gain",String(det),"margin smaller than "+sgn(gain,2)),
+      tile("Expected flips",exp.toFixed(2),"allowing for game-to-game variation"),
+      tile("Expected wins",Number.isFinite(gain)?(gain*wpp).toFixed(2):"–","gain × wins per point, for comparison")),
+    el("p",{class:"note",style:"margin:0",text:"Gain: "+tName(T.id)+"'s per-game gain at the settings above. Expected flips allow for game-to-game variation in allocation loss (SD "+C.tau.toFixed(2)+" pts): a loss by m flips with probability 1 − Φ((m − gain) ÷ SD). Right of each bar: margin and that probability."+
+      (rest.length?" Not shown: "+rest.length+" losses by "+(-rest[0].margin)+" or more, together "+rest.reduce((a,g)=>a+g.flip_prob,0).toFixed(2)+" expected flips.":"")+" Margins are supplemental data typed into the Rmd."}));
+  box.append(el("div",{class:"grid-2 lean-left",style:"align-items:start"},card("Closest losses",el("div",{class:"chart-scroll"},svg)),side));
+}
+
+/* ---------------------------------------------------------- sample size */
+function impSample(box){
+  const Sm=D.sample; box.innerHTML="";
+  const N=Sm.need, cov=Sm.coverage, rep=Sm.rep, H=Sm.het, L=Sm.logo, Cv=Sm.curve;
+  const th=(h,i)=>el("th",{class:"static",style:i?"text-align:right":null,text:h});
+  const tbl=(heads,rows)=>{const t=el("table",{class:"imp-table"});
+    t.append(el("thead",{},el("tr",{},heads.map(th))),el("tbody",{},rows));return el("div",{class:"table-wrap"},t);};
+
+  // 1. headline tiles and the short answer
+  const now=N&&N.now?N.now:[], lg=now.find(r=>r.n>2), one=now.find(r=>r.n===1), two=now.find(r=>r.n===2);
+  const n1t=cov?cov.teams.filter(t=>t.tracked_games===1).length:0, n2t=cov?cov.teams.filter(t=>t.tracked_games>=2).length:0;
+  const n0t=cov?cov.season_teams-cov.teams.length:0;
+  box.append(el("div",{class:"tiles"},
+    rep&&cov?tile("Tracked team-games",String(rep.team_games),"of "+cov.season_team_games+" in the season ("+pc(rep.team_games/cov.season_team_games)+")"):null,
+    cov?tile("Teams tracked",n2t+" twice · "+n1t+" once",n0t?n0t+" not at all":"every team at least once"):null,
+    lg?tile("League rate, 95%","± "+lg.half_width.toFixed(2),"pts per team-game, from "+lg.n+" team-games"):null,
+    one?tile("One team's own rate","± "+one.half_width.toFixed(2),"from one game"+(two?" · ± "+two.half_width.toFixed(2)+" from two":"")):null));
+
+  const ans=[];
+  if(Cv&&Cv.length>1){const hw=r=>(r.ten_hi-r.ten_lo)/2, at=k=>Cv.find(r=>r.games===k), last=Cv[Cv.length-1];
+    const r10=at(10), r34=at(34);
+    ans.push("More games narrow the league-wide rate: ± "+(r10?hw(r10):hw(Cv[0])).toFixed(2)+" pts per team-game from ten games"+
+      (r34?", ± "+hw(r34).toFixed(2)+" from 34":"")+", ± "+hw(last).toFixed(2)+" from "+last.games+".");}
+  if(rep) ans.push("Whether they would also raise it is a question about the sample, not its size: the ten tracked games ran at "+rep.ten_measured.toFixed(2)+
+    ", against "+rep.season_rate.toFixed(2)+" from every team's season shot mix, so if anything the sample runs "+(rep.ten_measured>rep.season_rate?"high":"low")+".");
+  if(H) ans.push("What ten games cannot show is whether teams decide differently: team-games vary by up to "+H.sd_tg_mom.toFixed(2)+" pts beyond their shot mix, against "+H.sd_model.toFixed(2)+" between teams from shot mix alone.");
+  box.append(el("div",{class:"note-box"},el("b",{text:"Short answer. "}),document.createTextNode(ans.join(" ")),
+    el("br"),el("span",{class:"dim",text:"The optimizer, standings and close-loss sections above use full-season data for every team. This section is about the tracked allocation loss (Stages 4–8) and its season extension."})));
+
+  // 2. learning curve
+  const curveBox=el("div");
+  let cmode="loss";
+  const drawCurve=()=>{curveBox.innerHTML="";
+    const W=460,Hh=250,Lm=46,R=112,T0=12,B=36;
+    const ser=cmode==="loss"?[{k:"ten",label:"Ten-game rate",...SER[0]},{k:"season",label:"Season-extended",...SER[1]}]:[{k:"mis",label:"Misallocation share",...SER[2]}];
+    const vals=ser.flatMap(s=>Cv.flatMap(r=>[r[s.k+"_lo"],r[s.k+"_hi"],r[s.k+"_mean"]])).filter(Number.isFinite);
+    const nt=niceTicks(Math.min(...vals),Math.max(...vals),5);
+    const g0=Math.log(Cv[0].games),g1=Math.log(Cv[Cv.length-1].games), x=v=>Lm+(Math.log(v)-g0)/(g1-g0||1)*(W-Lm-R), y=v=>Hh-B-(v-nt.lo)/(nt.hi-nt.lo)*(Hh-B-T0);
+    const ends=[];
+    const fmt=v=>cmode==="loss"?v.toFixed(nt.step<0.1?2:1):Math.round(v*100)+"%";
+    const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Estimate against the number of games in the sample"});
+    nt.ticks.forEach(v=>svg.append(S("line",{class:"grid",x1:Lm,x2:W-R,y1:y(v),y2:y(v)}),S("text",{x:Lm-6,y:y(v)+4,"text-anchor":"end",text:fmt(v)})));
+    Cv.forEach(r=>svg.append(S("text",{x:x(r.games),y:Hh-B+15,"text-anchor":"middle",text:r.games})));
+    svg.append(S("text",{x:(Lm+W-R)/2,y:Hh-3,"text-anchor":"middle",text:"games in the sample (log scale) · 34 = a team's season · 306 = every game"}));
+    [10].forEach(g=>{if(g>=Cv[0].games&&g<=Cv[Cv.length-1].games) svg.append(S("line",{x1:x(g),x2:x(g),y1:T0,y2:Hh-B,stroke:"var(--muted)","stroke-dasharray":"4 3","stroke-width":1.2}),
+      S("text",{x:x(g)+4,y:T0+10,text:"now"}));});
+    ser.forEach(s=>{const ok=Cv.filter(r=>Number.isFinite(r[s.k+"_mean"]));
+      if(!ok.length) return;
+      const band="M"+ok.map(r=>x(r.games).toFixed(1)+","+y(r[s.k+"_hi"]).toFixed(1)).join(" L")+" L"+
+        [...ok].reverse().map(r=>x(r.games).toFixed(1)+","+y(r[s.k+"_lo"]).toFixed(1)).join(" L")+" Z";
+      svg.append(S("path",{d:band,fill:s.c,opacity:.14}),
+        S("path",{d:"M"+ok.map(r=>x(r.games).toFixed(1)+","+y(r[s.k+"_mean"]).toFixed(1)).join(" L"),fill:"none",stroke:s.c,"stroke-width":2}));
+      ok.forEach(r=>{const m=mark(s.shape,x(r.games),y(r[s.k+"_mean"]),3.8,s.c,{"stroke-width":1.2});
+        tipOn(m,`<b>${s.label}, ${r.games} games</b><br>mean ${fmt(r[s.k+"_mean"])} · 95% of resamples ${fmt(r[s.k+"_lo"])}–${fmt(r[s.k+"_hi"])}<br>${r.draws||r.subsets} resamples`);svg.append(m);});
+      const last=ok[ok.length-1]; ends.push({x:x(last.games)+8,y:y(last[s.k+"_mean"])+4,text:s.label});});
+    // keep end labels at least 13px apart
+    ends.sort((a,b)=>a.y-b.y).forEach((e,i,a)=>{if(i&&e.y-a[i-1].y<13) e.y=a[i-1].y+13;});
+    ends.forEach(e=>svg.append(S("text",{class:"lbl",x:e.x,y:e.y,text:e.text})));
+    curveBox.append(el("div",{class:"chart-scroll"},svg));};
+  const curveCard=Cv&&Cv.length?card("How precise would more games make it?",
+    el("div",{class:"seg-row"},segOf([{k:"loss",label:"Allocation loss"},{k:"mis",label:"Misallocation share"}],cmode,k=>{cmode=k;drawCurve();},"Measure")),
+    el("p",{class:"panel-cap",text:"k games drawn with replacement from the ten, 200 times (100 from 68 up), the season model refit each time. Bands: the middle 95% of resamples. The lines stay flat by construction, so this shows how fast the uncertainty narrows, not whether more games would raise the rate. Upstream models stay fit on all ten games."}),
+    curveBox):null;
+  if(curveCard) drawCurve();
+
+  // 3. are the ten games typical
+  let repCard=null;
+  if(rep&&rep.components){
+    const tot=rep.components.reduce((a,c)=>a+c.contribution,0);
+    const big=[...rep.components].sort((a,b)=>Math.abs(b.contribution)-Math.abs(a.contribution))[0];
+    repCard=card("Are the ten games typical?",
+      el("p",{class:"panel-cap",text:"Counts per team-game in the tracked games against every team's season, on the tracking convention. Each term's contribution is its coefficient times the difference; together they are the whole gap between the ten-game and season rates."}),
+      tbl(["Term","Tracked","Season","Coef.","Contribution"],[
+        ...rep.components.map(c=>el("tr",{},el("td",{text:c.label}),el("td",{class:"num",text:c.tracked_pg.toFixed(1)}),
+          el("td",{class:"num",text:c.season_pg.toFixed(1)}),el("td",{class:"num",text:c.coef.toFixed(4)}),
+          el("td",{class:"num em",text:sgn(c.contribution,3)}))),
+        el("tr",{class:"sel-row"},el("td",{text:"Ten-game model − season"}),el("td"),el("td"),el("td"),el("td",{class:"num",text:sgn(tot,3)}))]),
+      el("p",{class:"note",text:"Measured in the ten games: "+rep.ten_measured.toFixed(2)+" pts per team-game (model "+rep.ten_model.toFixed(2)+"). From the season shot mix: "+rep.season_rate.toFixed(2)+
+        ". The largest piece is "+big.label.toLowerCase()+" ("+sgn(big.contribution,3)+")."}));
+  }
+
+  // 4. leave one game out
+  let logoCard=null;
+  if(L&&L.rows){
+    const f3=v=>Number.isFinite(v)?v.toFixed(2):"–", p1=v=>Number.isFinite(v)?pc(v):"–";
+    const jk=k=>(L.summary||[]).find(s=>s.measure===k)||{};
+    logoCard=card("With each game left out",
+      el("p",{class:"panel-cap",text:"Every headline number recomputed without one game, the season model refit. Flagged: share of the loss on shots above the 90% cutoff. The last row is the jackknife standard error."}),
+      tbl(["Left out","Ten-game","Season","Misalloc.","Flagged"],[
+        el("tr",{class:"sel-row"},el("td",{text:"None (all ten)"}),el("td",{class:"num",text:f3(L.full.ten_rate)}),el("td",{class:"num",text:f3(L.full.season_rate)}),
+          el("td",{class:"num",text:p1(L.full.mis_share)}),el("td",{class:"num",text:p1(L.full.conf_share)})),
+        ...L.rows.map(r=>el("tr",{},el("td",{class:"wrap",text:r.match||r.gameId}),el("td",{class:"num",text:f3(r.ten_rate)}),el("td",{class:"num",text:f3(r.season_rate)}),
+          el("td",{class:"num",text:p1(r.mis_share)}),el("td",{class:"num",text:p1(r.conf_share)}))),
+        el("tr",{},el("td",{class:"dim",text:"Jackknife SE"}),el("td",{class:"num dim",text:f3(jk("ten_rate").jack_se)}),
+          el("td",{class:"num dim",text:f3(jk("season_rate").jack_se)}),el("td",{class:"num dim",text:p1(jk("mis_share").jack_se)}),
+          el("td",{class:"num dim",text:p1(jk("conf_share").jack_se)}))]));
+  }
+
+  // 5. games needed
+  let needCard=null;
+  if(N){
+    needCard=card("How many games would settle it?",
+      el("p",{class:"panel-cap",text:"From the game-to-game SD of allocation loss, τ = "+N.tau.toFixed(2)+" pts per team-game (Stage 8). τ includes any real team differences, so these counts are slightly conservative."}),
+      el("div",{class:"grid-2",style:"gap:14px"},
+        tbl(["Precision, ±","Games per team"],(N.precision||[]).map(r=>el("tr",{},el("td",{class:"num",style:"text-align:left",text:r.half_width.toFixed(2)+" pts"}),el("td",{class:"num em",text:r.games})))),
+        tbl(["To tell apart","Games each"],(N.difference||[]).map(r=>el("tr",{},el("td",{class:"num",style:"text-align:left",text:r.difference.toFixed(2)+" pts"}),el("td",{class:"num em",text:r.games_per_team}))))),
+      el("p",{class:"note",text:"Left: a team's own season rate to within ± that many points (95%). Right: two teams whose true rates differ by that much, told apart with 80% power. A season is 34 games."}));
+  }
+
+  // 6. do teams differ beyond shot mix
+  let hetBlock=null;
+  if(H){
+    const rows=[...D.teams].filter(t=>Number.isFinite(t.loss_pg)).sort((a,b)=>b.loss_pg-a.loss_pg), sd=H.sd_tg_mom, z=1.96;
+    const W=560,RH=21,PT=6,PB=42,Lw=162,R=16,Hh=PT+rows.length*RH+PB;
+    const vals=rows.flatMap(t=>[t.loss_pg-z*sd,t.loss_pg+z*sd,t.lo_pg,t.hi_pg]).filter(Number.isFinite);
+    const nt=niceTicks(Math.min(0,...vals),Math.max(...vals),6), x=v=>Lw+(v-nt.lo)/(nt.hi-nt.lo)*(W-Lw-R);
+    const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Season allocation loss by team, with coefficient and decision-quality ranges"});
+    nt.ticks.forEach(v=>svg.append(S("line",{class:"grid",x1:x(v),x2:x(v),y1:PT,y2:Hh-PB+4}),S("text",{x:x(v),y:Hh-PB+17,"text-anchor":"middle",text:v})));
+    rows.forEach((t,i)=>{const cy=PT+i*RH+RH/2,on=t.id===imp.team;
+      svg.append(S("text",{class:"lbl",x:Lw-10,y:cy+4,"text-anchor":"end","font-weight":on?"700":null,text:t.name}),
+        S("line",{x1:x(t.loss_pg-z*sd),x2:x(t.loss_pg+z*sd),y1:cy,y2:cy,stroke:"var(--s2)","stroke-width":9,"stroke-linecap":"round"}),
+        Number.isFinite(t.lo_pg)?S("line",{x1:x(t.lo_pg),x2:x(t.hi_pg),y1:cy,y2:cy,stroke:on?"var(--accent)":"var(--s4)","stroke-width":3,"stroke-linecap":"round"}):null);
+      const m=mark("circle",x(t.loss_pg),cy,on?5.5:4.2,on?"var(--accent)":"var(--s5)",{"stroke-width":1.4});
+      tipOn(m,`<b>${t.name}</b><br>${t.loss_pg.toFixed(2)} pts per game from shot mix<br>coefficients: ${t.lo_pg.toFixed(2)}–${t.hi_pg.toFixed(2)}<br>if decisions differ: ${(t.loss_pg-z*sd).toFixed(2)}–${(t.loss_pg+z*sd).toFixed(2)}`);
+      svg.append(m);});
+    svg.append(S("text",{x:(Lw+W-R)/2,y:Hh-3,"text-anchor":"middle",text:"season allocation loss, pts per game"}));
+    const lg2=legend([{shape:"square",c:"var(--s4)",label:"Season model, coefficient uncertainty"},{shape:"square",c:"var(--s2)",label:"If teams decide differently, upper bound"}]);
+    hetBlock=el("div",{class:"grid-2 lean-left",style:"align-items:start"},
+      card("Do teams differ beyond their shot mix?",lg2,el("div",{class:"chart-scroll"},svg)),
+      el("div",{class:"stack"},
+        el("div",{class:"tiles",style:"grid-template-columns:1fr;margin:0"},
+          tile("Spread from shot mix",H.sd_model.toFixed(2),"SD of the teams' season rates, pts per game"),
+          tile("Extra spread, team-games","≤ "+H.sd_tg_mom.toFixed(2),"beyond shot mix · random-intercept model "+H.sd_tg_lmer.toFixed(2)),
+          tile("Test against no extra spread","p = "+(H.p<0.001?"<0.001":H.p.toFixed(3)),"likelihood ratio, random intercept per team-game")),
+        el("p",{class:"note",style:"margin:0",text:"The season model gives every team the league's loss for each shot type, so its ranking is a ranking of shot mix. With one or two games per team, a team effect and a game effect look the same, so the extra spread is an upper bound on how much teams really differ in decisions: the truth lies between the narrow bars and the wide ones."})));
+  }
+
+  box.append(el("div",{class:"grid-2",style:"align-items:start"},curveCard,repCard));
+  if(hetBlock) box.append(el("div",{style:"margin-top:16px"},hetBlock));
+  box.append(el("div",{class:"grid-2 lean-left",style:"align-items:start;margin-top:16px"},logoCard,needCard));
+}
+
+/* ============================================================ simulator */
+let E=null, simInit=false;
+const simState={film:{team:"",shooter:"",zone:"",regime:"Misallocation",game:"",flag:"",sort:"prob",shot:null},
+  wif:{P_MIS:null,P_CLOSE:null}, prm:null, base:null, sandbox:{shot:null,moves:new Map()}};
+
+function initSim(){
+  if(simInit) return; simInit=true;
+  E=SAEngine.prepare(D.sim);
+  simState.wif.P_MIS=E.C.P_MIS; simState.wif.P_CLOSE=E.C.P_CLOSE;
+  simState.prm=Object.assign({},E.base);
+  $("#sim-intro").textContent="Every shot from the "+new Set(E.shots.game).size+" tracking games, with the teammates "+
+    "the model compared it against. The film room and what-if use the model's own results; parameters and the sandbox "+
+    "re-run Stage 5 in your browser.";
+  $("#sim-mode").querySelectorAll("button").forEach(b=>b.onclick=()=>go("sim",b.dataset.k+
+    ((b.dataset.k==="film"||b.dataset.k==="sandbox")&&simState.film.shot!=null?"/"+E.shots.id[simState.film.shot]:"")));
+}
+const teamLabel=s=>{const id=E.shots.team[s];return (teamsBy[id]||{}).name||(D.sim.shots.team_name||[])[s]||id||"–";};
+const pname=pid=>E.names[pid]||(playersBy[pid]||{}).name||("Player "+pid);
+const zoneShort={"Restricted area":"rim","Lane":"lane","Mid-range":"mid-range","Corner 3":"corner 3",
+  "Wing 3":"wing 3","Top 3":"top 3","Dunker spot":"dunker spot"};
+const fmtClock=s=>{s=+s;if(!isFinite(s))return"–";return Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");};
+const periodLabel=p=>p>4?"OT"+(p-4):"Q"+p;
+const gameOf=id=>(D.sim.games||[]).find(g=>String(g.id)===String(id));
+
+function renderSim(mode,arg){
+  initSim();
+  const m=["film","whatif","params","sandbox"].includes(mode)?mode:"film";
+  state.sim=m;
+  $("#sim-mode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===m)));
+  const si=arg!=null&&E.idx.has(String(arg))?E.idx.get(String(arg)):null;
+  if(m==="film") simFilm(si);
+  else if(m==="whatif") simWhatIf();
+  else if(m==="params") simParams();
+  else simSandbox(si);
+}
+
+/* ---------------------------------------------------------- court */
+// The court is drawn from fixed FIBA dimensions, never from the data, in the
+// analysis' frame: feet from centre court, attacking hoop at x = -40.75. SVG
+// coordinates are (cx = court y, cy = court x), which puts the hoop at the top.
+const FIBA=(()=>{const M=3.28084;return{BASE:-14*M,HW:7.5*M,HOOP_X:-40.75,R3:6.75*M,CORNER:6.6*M,
+  LANE_W:2.45*M,FT_X:-14*M+5.8*M,FT_R:1.8*M,RA_R:1.25*M,BB_X:-14*M+1.2*M,BB_HW:0.9*M,RIM_R:0.225*M,CC_R:1.8*M};})();
+// Arcs are written out as points rather than SVG arc commands, so no renderer
+// can read the arc flags differently.
+const arcPts=(cx,cy,r,a0,a1,n=72)=>[...Array(n+1)].map((_,i)=>{const a=a0+(a1-a0)*i/n;return [cx+r*Math.sin(a),cy+r*Math.cos(a)];});
+const pathD=pts=>"M"+pts.map(p=>p[0].toFixed(3)+","+p[1].toFixed(3)).join(" L");
+function courtSVG(si,{editable=false}={}){
+  const F=FIBA, H=F.HOOP_X, a3=Math.asin(F.CORNER/F.R3), MEET=H+F.R3*Math.cos(a3);
+  const svg=S("svg",{class:"court"+(editable?" editable":""),viewBox:`${-F.HW-1} ${F.BASE-1.4} ${2*F.HW+2} ${-F.BASE+2.6}`,
+    role:"img","aria-label":"Half-court diagram at the moment of the shot"});
+  const id="arrow"+(editable?"E":"F");
+  const defs=S("defs",{},S("marker",{id,viewBox:"0 0 10 10",refX:"6",refY:"5",
+    markerWidth:"2.6",markerHeight:"2.6",markerUnits:"userSpaceOnUse",orient:"auto-start-reverse"},
+    S("path",{class:"ct-arrowhead",d:"M0,0L10,5L0,10z"})));
+  const line=(d,w=0.22)=>S("path",{class:"ct-line",d,"stroke-width":w});
+  const three=[[-F.CORNER,F.BASE],[-F.CORNER,MEET],...arcPts(0,H,F.R3,-a3,a3),[F.CORNER,MEET],[F.CORNER,F.BASE]];
+  const ra=[[-F.RA_R,F.BB_X],[-F.RA_R,H],...arcPts(0,H,F.RA_R,-Math.PI/2,Math.PI/2),[F.RA_R,H],[F.RA_R,F.BB_X]];
+  const ft=arcPts(0,F.FT_X,F.FT_R,0,2*Math.PI,96);
+  const centre=arcPts(0,0,F.CC_R,-Math.PI/2,Math.PI/2).map(p=>[p[0],-p[1]]);
+  const floor=S("g",{},
+    S("rect",{class:"ct-floor",x:-F.HW,y:F.BASE,width:2*F.HW,height:-F.BASE}),
+    [...Array(30)].map((_,i)=>S("line",{class:"ct-grain",x1:-F.HW+i*1.64,x2:-F.HW+i*1.64,y1:F.BASE,y2:0,"stroke-width":0.55})),
+    S("rect",{class:"ct-paint",x:-F.LANE_W,y:F.BASE,width:2*F.LANE_W,height:F.FT_X-F.BASE}),
+    line(pathD([[-F.HW,F.BASE],[F.HW,F.BASE],[F.HW,0],[-F.HW,0]])+" Z"),
+    line(pathD([[-F.LANE_W,F.BASE],[-F.LANE_W,F.FT_X],[F.LANE_W,F.FT_X],[F.LANE_W,F.BASE]])),
+    line(pathD(ft)+" Z"), line(pathD(ra)), line(pathD(three),0.26), line(pathD(centre)));
+  // The basket sits above the players so a defender under the rim never hides it.
+  const basket=S("g",{"pointer-events":"none"},
+    S("line",{class:"ct-board",x1:-F.BB_HW,x2:F.BB_HW,y1:F.BB_X,y2:F.BB_X,"stroke-width":0.5,"stroke-linecap":"round"}),
+    S("line",{class:"ct-board",x1:0,x2:0,y1:F.BB_X,y2:H-F.RIM_R,"stroke-width":0.3}),
+    S("circle",{class:"ct-rim",cx:0,cy:H,r:F.RIM_R+0.12,"stroke-width":0.34}));
+  const layer=S("g");
+  svg.append(defs,floor,layer,basket);
+  return {svg,layer};
+}
+// p: {x,y} event coordinates; drawn at (cx = y, cy = x) so the hoop sits at the top.
+function drawPlayers(ctx,si,P,{best,values,shooterVal,editable,onDown}){
+  const {layer}=ctx; layer.innerHTML="";
+  const sh=P.find(p=>p.shooter);
+  const bp=best?P.find(p=>String(p.pid)===String(best)&&p.off&&!p.shooter):null;
+  if(sh&&bp){
+    const x1=sh.y,y1=sh.x,x2=bp.y,y2=bp.x,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;
+    const nx=-dy/len,ny=dx/len,mx=(x1+x2)/2,my=(y1+y2)/2,hy=FIBA.HOOP_X;
+    // Bend the pass the way a real one would travel: inside the court, in front
+    // of the backboard and clear of the rim. Try both sides and a few bends,
+    // and keep the gentlest one that breaks none of those.
+    let far=null, bestScore=Infinity;
+    for(const sgn of [1,-1]) for(const f of [0.22,0.34,0.48,0.66]){
+      const c={x:mx+sgn*nx*f*len,y:my+sgn*ny*f*len};
+      let dmin=Infinity, behind=false, out=false;
+      for(let t=0.08;t<=0.921;t+=0.042){
+        const u=1-t, px=u*u*x1+2*u*t*c.x+t*t*x2, py=u*u*y1+2*u*t*c.y+t*t*y2;
+        dmin=Math.min(dmin,Math.hypot(px,py-hy));
+        if(py<FIBA.BB_X+0.4&&Math.abs(px)<FIBA.BB_HW+2) behind=true;
+        if(Math.abs(px)>FIBA.HW-0.3||py<FIBA.BASE+0.3||py>-0.3) out=true;
+      }
+      const score=(out?100:0)+(behind?50:0)+(dmin<3.2?20:0)+f*4-Math.min(dmin,15)*0.05;
+      if(score<bestScore){bestScore=score;far=c;}
+    }
+    const sh2=1.9/len, ex=x2-dx*sh2, ey=y2-dy*sh2, sx2=x1+dx*1.5/len, sy2=y1+dy*1.5/len;
+    layer.append(S("path",{class:"ct-arrow",d:`M${sx2},${sy2} Q${far.x},${far.y} ${ex},${ey}`,
+      "stroke-width":0.34,"stroke-dasharray":"1.1 0.75","marker-end":`url(#arrow${editable?"E":"F"})`}));
+  }
+  const order=[...P].sort((a,b)=>(a.off-b.off)||(a.shooter-b.shooter));
+  for(const p of order){
+    if(!isFinite(p.x)||!isFinite(p.y)) continue;
+    const role=p.shooter?"shooter":(bp&&p===bp?"option":(p.off?"off":"def"));
+    const drag=editable&&!p.shooter;
+    const gp=S("g",{class:"pl"+(drag?" drag":""),transform:`translate(${p.y} ${p.x})`,
+      tabindex:drag?"0":null,role:drag?"button":null,
+      // a locked shooter must not swallow clicks meant for a defender beside him
+      "pointer-events":editable&&!drag?"none":null,
+      "aria-label":(p.off?(p.shooter?"Shooter ":"Teammate "):"Defender ")+(p.off?pname(p.pid):"")+(drag?". Arrow keys move.":"")});
+    if(drag) gp.append(S("circle",{r:1.9,fill:"transparent"}));
+    if(role==="def"){
+      gp.append(S("path",{class:"pm-def",d:"M-0.85,-0.85L0.85,0.85M0.85,-0.85L-0.85,0.85","stroke-width":0.38,"stroke-linecap":"round"}));
+    } else {
+      gp.append(S("circle",{class:"pm-"+role,r:role==="off"?1.05:1.28,"stroke-width":0.28}));
+      const nm=lastName(pname(p.pid));
+      const bold=role!=="off";
+      gp.append(S("text",{class:"pt-name",y:-1.75,"text-anchor":"middle","font-size":bold?1.38:1.18,"font-weight":bold?700:500,
+        "stroke-width":0.42,"paint-order":"stroke",text:nm}));
+      const v=p.shooter?shooterVal:values&&values.get(String(p.pid));
+      if(v!=null&&isFinite(v)) gp.append(S("text",{class:"pt-val pt-"+role,y:2.75,"text-anchor":"middle","font-size":1.12,"font-weight":600,
+        "stroke-width":0.38,"paint-order":"stroke",text:v.toFixed(2)}));
+    }
+    if(drag&&onDown){ gp.addEventListener("pointerdown",e=>onDown(e,p,gp)); gp.addEventListener("keydown",e=>onDown(e,p,gp)); }
+    layer.append(gp);
+  }
+}
+const courtKey=()=>el("div",{class:"court-key"},
+  el("span",{},swatch("circle","var(--c-shooter)"),"Shooter"),
+  el("span",{},swatch("circle","var(--c-option)"),"Better option"),
+  el("span",{},swatch("circle","var(--c-off)"),"Teammate"),
+  el("span",{html:'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3,3L11,11M11,3L3,11" stroke="var(--c-def)" stroke-width="2.2" stroke-linecap="round"/></svg>Defender'}),
+  el("span",{class:"dim",text:"Numbers: shot value for the shooter, option value for teammates"}));
+function shotPlayers(si,moves){
+  return E.posBy[si].map(i=>{const m=moves&&moves.get(String(E.pos.player[i]));
+    return {player:E.pos.player[i],pid:E.pos.pid[i],off:!!E.pos.off[i],shooter:!!E.pos.shooter[i],
+      x:E.pos.x[i]+(m?m[0]:0),y:E.pos.y[i]+(m?m[1]:0),x0:E.pos.x[i],y0:E.pos.y[i]};});
+}
+
+/* ---------------------------------------------------------- film room */
+const OPT_HEAD=[["Option",""],["Zone","Where the pass would be caught"],["Def.","Nearest defender at release"],
+  ["Arrival","Expected contest when the pass arrives"],["Pass fails","Chance the pass is lost"],
+  ["Shot","Value of a shot there, at the arrival contest"],["P(shoot)","Chance a receiver there shoots rather than resets"],
+  ["Option","Option value: pass arrives × what the receiver produces"]];
+const WHY={"no time for the pass":"no time","outside observed passes":"off range","no price for this zone":"no price"};
+const whyCell=r=>el("td",{class:"num"},el("span",{class:"why",title:r,text:WHY[r]||r}));
+// Feasibility flags for the better option R picked: geometry from the event
+// positions at the shot (engine.js). Stage 5 already drops rim catches in heavy
+// traffic and teammates within MIN_PASS, so on R's results only the lane and
+// depth flags can fire.
+const AUD={close:6,lane:2,deep:28};
+function bestFlags(s){
+  const P=D.sim.shots;
+  if(P.source[s]==="hold"||P.best_pid[s]==null) return null;
+  const r=E.baseRows(s).find(q=>String(q.pid)===String(P.best_pid[s]));
+  if(!r) return null;
+  const heavy=r.zone==="Restricted area"&&r.n_def4>=2, close=r.pass_dist<AUD.close,
+        lane=Number.isFinite(r.lane_e)&&r.lane_e<AUD.lane, deep=r.d_h>AUD.deep;
+  return {heavy,close,lane,deep,any:heavy||close||lane||deep,r};
+}
+function flagText(fl){
+  if(!fl) return "";
+  const out=[];
+  if(fl.heavy) out.push("rim catch with "+fl.r.n_def4+" defenders within 4 ft");
+  if(fl.close) out.push("only "+fl.r.pass_dist.toFixed(1)+" ft from the shooter");
+  if(fl.lane) out.push("defender "+fl.r.lane_e.toFixed(1)+" ft from the passing line");
+  if(fl.deep) out.push(fl.r.d_h.toFixed(0)+" ft from the basket");
+  return out.join(" · ");
+}
+function filmRows(){
+  const f=simState.film, out=[];
+  for(let s=0;s<E.shots.n;s++){
+    if(f.team&&E.shots.team[s]!==f.team) continue;
+    if(f.shooter&&String(E.shots.pid[s])!==f.shooter) continue;
+    if(f.zone&&E.shots.zone[s]!==f.zone) continue;
+    if(f.game&&String(E.shots.game[s])!==f.game) continue;
+    if(f.regime&&D.sim.shots.regime[s]!==f.regime) continue;
+    if(f.flag){const fl=bestFlags(s);
+      if(f.flag==="none"?(fl&&fl.any):!(fl&&fl[f.flag])) continue;}
+    out.push(s);
+  }
+  const P=D.sim.shots;
+  const key={prob:s=>-(P.p_better[s]||0),gap:s=>-((P.best_c[s]||0)-(E.shots.v_oos[s]||0)),
+    time:s=>String(P.game[s]).padStart(8)+String(P.period[s])+String(9999-(P.clock[s]||0)).padStart(5,"0")}[f.sort];
+  out.sort((a,b)=>{const ka=key(a),kb=key(b);return ka<kb?-1:ka>kb?1:0;});
+  return out;
+}
+function shotHeadline(s){
+  const P=D.sim.shots, opt=P.source[s]==="hold"?"Hold":lastName(pname(P.best_pid[s]));
+  const spot=P.source[s]==="hold"?"keep the possession":(zoneShort[P.best_zone[s]]||P.best_zone[s]||"");
+  return {t1:periodLabel(P.period[s])+" "+fmtClock(P.clock[s])+" · "+lastName(pname(P.pid[s]))+" → "+opt,
+    t2:(zoneShort[P.zone[s]]||P.zone[s])+" "+n2(E.shots.v_oos[s])+" → "+spot+" "+n2(P.best_c[s])+
+       " · gap "+n2(P.best_c[s]-E.shots.v_oos[s])+" · "+Math.round(100*P.p_better[s])+"%"};
+}
+function simFilm(si){
+  const body=$("#sim-body"); body.innerHTML="";
+  const f=simState.film, P=D.sim.shots;
+  const uniq=(arr,fn)=>[...new Set(arr.map(fn))].filter(v=>v!=null&&v!=="");
+  const sel=(key,label,opts)=>{const s=el("select",{class:"ctl","aria-label":label},
+      el("option",{value:"",text:label}),opts.map(o=>{const n=el("option",{value:o[0],text:o[1]});if(String(o[0])===String(f[key]))n.selected=true;return n;}));
+    s.onchange=()=>{f[key]=s.value;f.shot=null;simFilm(null);};return s;};
+  const teams=uniq([...Array(E.shots.n).keys()],s=>E.shots.team[s]).map(t=>[t,(teamsBy[t]||{}).name||t]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const shooters=uniq([...Array(E.shots.n).keys()].filter(s=>!f.team||E.shots.team[s]===f.team),s=>String(E.shots.pid[s]))
+    .map(p=>[p,pname(p)]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const games=(D.sim.games||[]).map(g=>[String(g.id),g.label+(g.date?" ("+g.date+")":"")]);
+  const zones=uniq([...Array(E.shots.n).keys()],s=>E.shots.zone[s]).map(z=>[z,z]);
+  const regimes=REG.map(r=>[r.k,r.k]);
+  const sortSel=el("select",{class:"ctl","aria-label":"Sort"},
+    [["prob","Sort: most certain"],["gap","Sort: biggest gap"],["time","Sort: game order"]].map(o=>{
+      const n=el("option",{value:o[0],text:o[1]});if(o[0]===f.sort)n.selected=true;return n;}));
+  sortSel.onchange=()=>{f.sort=sortSel.value;simFilm(f.shot);};
+  const rows=filmRows();
+  if(si==null||!rows.includes(si)) si=(f.shot!=null&&rows.includes(f.shot))?f.shot:(rows[0]!=null?rows[0]:null);
+  f.shot=si;
+
+  const list=el("div",{class:"shot-list",role:"listbox","aria-label":"Shots"});
+  rows.slice(0,400).forEach(s=>{const h=shotHeadline(s);
+    const b=el("button",{class:"shot-item",type:"button",role:"option","aria-current":String(s===si),
+      style:"border-left-color:"+regOf(P.regime[s]).c},
+      el("div",{class:"t1"},el("span",{text:h.t1}),el("span",{class:"dim",text:(teamsBy[E.shots.team[s]]||{}).abbrev||""})),
+      el("div",{class:"t2",text:h.t2}));
+    b.onclick=()=>{history.replaceState(null,"","#/sim/film/"+encodeURIComponent(E.shots.id[s]));simFilm(s);};
+    list.append(b);});
+  if(!rows.length) list.append(el("p",{class:"dim",style:"padding:16px",text:"No shots match these filters."}));
+
+  const left=el("div",{},
+    el("div",{class:"filters"},sel("regime","All regimes",regimes),sel("team","All teams",teams),
+      sel("shooter","All shooters",shooters),sel("zone","All zones",zones),
+      el("div",{class:"full"},sel("game","All games",games)),
+      el("div",{class:"full"},sel("flag","Better option: any",[["any","Better option flagged (any)"],
+        ["heavy","Rim catch in heavy traffic"],["close","Teammate within "+AUD.close+" ft"],
+        ["lane","Defender within "+AUD.lane+" ft of the line"],["deep","More than "+AUD.deep+" ft from the basket"],
+        ["none","Better option not flagged"]])),
+      el("div",{class:"full"},sortSel)),
+    el("div",{class:"list-meta"},el("span",{text:rows.length+" shot"+(rows.length===1?"":"s")+(rows.length>400?" (first 400 listed)":"")}),
+      el("span",{text:f.regime||"all regimes"})),list);
+  const right=el("div",{});
+  body.append(el("div",{class:"film"},left,right));
+  if(si!=null) filmDetail(right,si,rows);
+  const cur=list.querySelector('[aria-current="true"]'); if(cur) cur.scrollIntoView({block:"nearest"});
+}
+function filmDetail(box,si,rows){
+  const P=D.sim.shots, A=D.sim.alts;
+  const gm=gameOf(P.game[si]);
+  const ctx=courtSVG(si);
+  const vals=new Map();
+  for(const i of E.altsBy[si]) if(isFinite(E.alts.ev[i])) vals.set(String(E.alts.pid[i]),E.alts.ev[i]);
+  const best=P.source[si]==="hold"?null:P.best_pid[si];
+  drawPlayers(ctx,si,shotPlayers(si),{best,values:vals,shooterVal:E.shots.v_oos[si]});
+  const h=shotHeadline(si);
+  const reg=regOf(P.regime[si]);
+  const pos=rows.indexOf(si);
+  const nav=el("div",{class:"changed",style:"justify-content:space-between"},
+    el("span",{},el("span",{class:"pill-badge",html:swatch(reg.shape,reg.c).outerHTML+" "+reg.k})),
+    el("span",{style:"display:flex;gap:8px"},
+      (()=>{const b=el("button",{class:"btn-ghost",type:"button",text:"← Prev"});b.disabled=pos<=0;
+        b.onclick=()=>{const s=rows[pos-1];history.replaceState(null,"","#/sim/film/"+E.shots.id[s]);simFilm(s);};return b;})(),
+      (()=>{const b=el("button",{class:"btn-ghost",type:"button",text:"Next →"});b.disabled=pos<0||pos>=rows.length-1;
+        b.onclick=()=>{const s=rows[pos+1];history.replaceState(null,"","#/sim/film/"+E.shots.id[s]);simFilm(s);};return b;})(),
+      (()=>{const b=el("button",{class:"btn-ghost",type:"button",text:"Open in sandbox"});
+        b.onclick=()=>go("sim","sandbox/"+encodeURIComponent(E.shots.id[si]));return b;})()));
+  box.append(nav, el("div",{class:"card"},el("div",{class:"card-body"},
+    el("div",{class:"court-cap",text:(gm?gm.label:teamLabel(si))+(gm&&gm.date?" · "+gm.date:"")}),
+    el("div",{class:"court-sub",text:h.t1+" · shot clock "+(isFinite(P.shot_clock[si])?(+P.shot_clock[si]).toFixed(1):"–")+
+      " · "+(P.outcome[si]?"made":"missed")+" · possession scored "+(P.rest_pts[si]!=null?P.rest_pts[si]:"–")}),
+    el("div",{class:"court-wrap"},ctx.svg),el("div",{class:"court-sub",style:"margin-top:8px",text:h.t2}),
+    (()=>{const ft=flagText(bestFlags(si));return ft?el("div",{class:"court-sub",style:"color:var(--warn-ink,var(--ink));font-weight:600"},
+      el("span",{text:"⚑ Check the better option: "+ft})):null;})(),courtKey())));
+
+  box.append(el("div",{class:"kvs",style:"margin-top:12px"},
+    el("div",{},el("b",{text:"Shot taken"}),el("span",{text:n2(E.shots.v_oos[si])})),
+    el("div",{},el("b",{text:"Best option"}),el("span",{text:n2(P.best_c[si])})),
+    el("div",{},el("b",{text:"Loss"}),el("span",{text:(+P.loss[si]).toFixed(3)})),
+    el("div",{},el("b",{text:"P(better existed)"}),el("span",{text:Math.round(100*P.p_better[si])+"%"})),
+    el("div",{},el("b",{text:"Contest"}),el("span",{text:P.contest[si]||"–"})),
+    el("div",{},el("b",{text:"Better option involved?"}),el("span",{style:"font-size:13px",text:P.involve&&P.involve[si]||"–"}))));
+
+  const t=el("table",{class:"opt-table"});
+  t.append(el("thead",{},el("tr",{},OPT_HEAD.map((x,i)=>el("th",{class:"static",title:x[1],style:i?"text-align:right":null,text:x[0]})))));
+  const tb=el("tbody");
+  const ids=[...E.altsBy[si]].sort((a,b)=>(E.alts.ev[b]||-9)-(E.alts.ev[a]||-9));
+  for(const i of ids){
+    const inc=isFinite(E.alts.ev[i]), isBest=best!=null&&String(E.alts.pid[i])===String(best);
+    const why=whyCell(!(A.time_ok&&A.time_ok[i])?"no time for the pass":(A.unsupported&&A.unsupported[i])?"outside observed passes":"no price for this zone");
+    const zp=A.zone_priced[i]||E.alts.zone[i];
+    tb.append(el("tr",{class:isBest?"best-row":(inc?"":"dim-row")},
+      el("td",{text:pname(E.alts.pid[i])}),
+      el("td",{class:"num",text:(E.alts.zone[i]==="Mid-range"&&zp==="Lane")?"Dunker spot":zp}),
+      el("td",{class:"num",text:n1(E.alts.def1[i])+" ft"}),el("td",{class:"num",text:n1(E.alts.arr_priced[i])+" ft"}),
+      el("td",{class:"num",text:pc(E.alts.p_fail[i])}),
+      el("td",{class:"num",text:inc?n2(E.alts.v_shot[i]):"–"}),
+      el("td",{class:"num",text:inc&&A.p_sh?pc(A.p_sh[i]):"–"}),
+      inc?el("td",{class:"num",text:n2(E.alts.ev[i])}):why));
+  }
+  if(isFinite(E.shots.time_left[si])&&E.shots.time_left[si]>=E.C.HOLD_T)
+    tb.append(el("tr",{class:P.source[si]==="hold"?"best-row":""},el("td",{text:"Hold the ball"}),
+      el("td",{class:"num",text:"–"}),el("td",{class:"num",text:"–"}),el("td",{class:"num",text:"–"}),
+      el("td",{class:"num",text:"–"}),el("td",{class:"num",text:"–"}),el("td",{class:"num",text:"–"}),
+      el("td",{class:"num",text:n2(E.C.FLOOR)})));
+  t.append(tb);
+  box.append(card("Every option the model weighed",el("p",{class:"panel-cap",text:"Option value = chance the pass arrives × what a receiver there typically produces. The best of these, corrected for picking a maximum of noisy estimates, is the “best option” above."}),
+    el("div",{class:"table-wrap"},t)));
+}
+
+/* ---------------------------------------------------------- what-if */
+function simWhatIf(){
+  const body=$("#sim-body"); body.innerHTML="";
+  const w=simState.wif, P=D.sim.shots, F=E.C.FLOOR;
+  const pb=E.shots.p_better, lv=E.shots.level;
+  const cls=(p,l,pm,pc_)=>p>pm?"Misallocation":p>pc_?"Close call":l<F?"Forced resolution":"Good resolution";
+  const baseReg=[...Array(E.shots.n)].map((_,s)=>cls(pb[s],lv[s],E.C.P_MIS,E.C.P_CLOSE));
+
+  const inputs={}, outs={};
+  const sync=()=>{for(const k in inputs){inputs[k].value=w[k];outs[k].textContent=pc(w[k]);}};
+  const mk=(key,label,lo,hi,step,help)=>{
+    const out=el("span",{text:pc(w[key])});
+    const r=el("input",{type:"range",min:lo,max:hi,step,value:w[key],"aria-label":label});
+    inputs[key]=r; outs[key]=out;
+    r.oninput=()=>{w[key]=+r.value;
+      // keep close-call strictly below misallocation, whichever slider moved
+      if(w.P_CLOSE>w.P_MIS-0.01){ if(key==="P_CLOSE") w.P_CLOSE=w.P_MIS-0.01; else w.P_CLOSE=Math.max(0.2,w.P_MIS-0.01); }
+      sync(); draw();};
+    return el("div",{class:"ctl-row"},el("label",{},label,out),r,el("small",{text:help}));};
+  const reset=el("button",{class:"btn-ghost",type:"button",text:"Reset to 90% / 50%"});
+  reset.onclick=()=>{w.P_MIS=E.C.P_MIS;w.P_CLOSE=E.C.P_CLOSE;simWhatIf();};
+  body.append(card("Regime cutoffs",el("div",{class:"ctl-grid"},
+      mk("P_MIS","Misallocation above",0.5,0.99,0.01,"Probability a better option existed. The project uses 90%."),
+      mk("P_CLOSE","Close call above",0.2,0.98,0.01,"Below this a shot is either forced or a good resolution. The project uses 50%."),
+      el("div",{style:"display:flex;align-items:flex-end"},reset)),
+    el("p",{class:"note",text:"These are the two hand-chosen numbers in Stage 6. Nothing upstream changes: every shot keeps its probability and level, and only the labels move."})));
+
+  const scat=el("div"), side=el("div",{class:"stack"});
+  body.append(el("div",{class:"grid-2 lean-left",style:"align-items:start"},
+    card("Every shot, by probability and level",legend(REG.map(r=>({shape:r.shape,c:r.c,label:r.k}))),scat),side));
+
+  function draw(){
+    const cur=[...Array(E.shots.n)].map((_,s)=>cls(pb[s],lv[s],w.P_MIS,w.P_CLOSE));
+    // scatter
+    scat.innerHTML="";
+    const W=560,H=380,L=46,B=38,T0=10,R0=12;
+    const ys=[...lv].filter(v=>isFinite(v)), yt=niceTicks(Math.min(...ys),Math.max(...ys),4), ymin=yt.lo, ymax=yt.hi;
+    const sx=v=>L+v*(W-L-R0), sy=v=>H-B-(v-ymin)/(ymax-ymin||1)*(H-B-T0);
+    const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Shots by probability a better option existed and by level"});
+    for(let i=0;i<=5;i++){const v=i/5; svg.append(S("line",{class:"grid",x1:sx(v),x2:sx(v),y1:T0,y2:H-B}),S("text",{x:sx(v),y:H-B+15,"text-anchor":"middle",text:Math.round(v*100)+"%"}));}
+    for(const v of yt.ticks){ svg.append(S("line",{class:"grid",x1:L,x2:W-R0,y1:sy(v),y2:sy(v)}),S("text",{x:L-6,y:sy(v)+4,"text-anchor":"end",text:v.toFixed(yt.step<0.1?2:1)}));}
+    svg.append(S("text",{x:(L+W-R0)/2,y:H-4,"text-anchor":"middle",text:"probability a better option existed"}),
+      S("text",{x:12,y:(T0+H-B)/2,"text-anchor":"middle",transform:`rotate(-90 12 ${(T0+H-B)/2})`,text:"level (best available, pts)"}));
+    svg.append(S("rect",{x:sx(w.P_MIS),y:T0,width:sx(1)-sx(w.P_MIS),height:H-B-T0,fill:"var(--rg-mis)",opacity:0.07}));
+    const vline=(v,lab)=>svg.append(S("line",{x1:sx(v),x2:sx(v),y1:T0,y2:H-B,stroke:"var(--ink)","stroke-width":1.5,"stroke-dasharray":"5 3"}),
+      S("text",{class:"lbl",x:sx(v)+4,y:T0+12,text:lab}));
+    if(isFinite(F)&&F>ymin&&F<ymax){svg.append(S("line",{x1:L,x2:sx(w.P_CLOSE),y1:sy(F),y2:sy(F),stroke:"var(--rg-forced)","stroke-width":1.5,"stroke-dasharray":"2 3"}),
+      S("text",{x:L+4,y:sy(F)-5,fill:"var(--rg-forced)",text:"hold value "+F.toFixed(3)}));}
+    vline(w.P_CLOSE,pc(w.P_CLOSE)); vline(w.P_MIS,pc(w.P_MIS));
+    const g=S("g");
+    for(let s=0;s<E.shots.n;s++){ if(!isFinite(lv[s])) continue;
+      const r=regOf(cur[s]); const m=mark(r.shape,sx(Math.min(Math.max(pb[s],0),1)),sy(lv[s]),r.k==="Good resolution"?2.4:3.3,r.c,{"stroke-width":0.6,opacity:r.k==="Good resolution"?0.7:0.95});
+      m.style.cursor="pointer";
+      tipOn(m,()=>{const h=shotHeadline(s);return `<b>${h.t1}</b><br>${h.t2}<br><span style="opacity:.75">${cur[s]}${cur[s]!==baseReg[s]?" (was "+baseReg[s]+")":""} · click to open</span>`;});
+      m.addEventListener("click",()=>{simState.film.regime="";go("sim","film/"+encodeURIComponent(E.shots.id[s]));});
+      g.append(m);}
+    svg.append(g); scat.append(svg);
+
+    // side panels
+    side.innerHTML="";
+    const cnt=k=>cur.filter(x=>x===k).length, bc=k=>baseReg.filter(x=>x===k).length;
+    const mx=Math.max(...REG.map(r=>Math.max(cnt(r.k),bc(r.k))));
+    side.append(card("Shots per regime",el("div",{class:"bars fixed",style:"--lw:156px;--vw:84px"},REG.map(r=>{
+      const d=cnt(r.k)-bc(r.k);
+      return el("div",{class:"bar-row"},el("div",{class:"bar-label",html:swatch(r.shape,r.c).outerHTML+" "+r.k}),
+        el("div",{class:"bar-track",style:"position:relative"},
+          el("div",{class:"bar-fill",style:`width:${(100*cnt(r.k)/mx).toFixed(1)}%;background:${r.c}`}),
+          el("div",{style:`position:absolute;top:-2px;bottom:-2px;left:${(100*bc(r.k)/mx).toFixed(1)}%;width:2px;background:var(--ink);opacity:.55`,title:"at 90% / 50%"})),
+        el("div",{class:"bar-val",html:"<b>"+cnt(r.k)+"</b>"+(d?" ("+(d>0?"+":"")+d+")":"")}));})),
+      el("p",{class:"note",text:"The dark tick marks the count at the project's 90% / 50% cutoffs."})));
+    const flips=cur.reduce((a,x,s)=>a+(x!==baseReg[s]),0);
+    const misLoss=cur.reduce((a,x,s)=>a+(x==="Misallocation"?P.loss[s]:0),0), tot=P.loss.reduce((a,v)=>a+(v||0),0);
+    side.append(el("div",{class:"tiles",style:"margin:0"},
+      tile("Shots relabelled",String(flips),"vs the 90% / 50% cutoffs"),
+      tile("Loss in misallocations",pc(misLoss/tot),"of all allocation loss")));
+    const byT={};
+    for(let s=0;s<E.shots.n;s++){const t=E.shots.team[s];byT[t]=byT[t]||{g:new Set(),m:0,b:0};byT[t].g.add(E.shots.game[s]);
+      if(cur[s]==="Misallocation")byT[t].m++; if(baseReg[s]==="Misallocation")byT[t].b++;}
+    const tr=Object.entries(byT).map(([t,v])=>({t,g:v.g.size,m:v.m/v.g.size,b:v.b/v.g.size})).sort((a,b)=>b.m-a.m);
+    const tt=el("table",{});
+    tt.append(el("thead",{},el("tr",{},["Team","Games","Flagged / game","At 90%"].map((x,i)=>el("th",{class:"static",style:i?"text-align:right":null,text:x})))));
+    tt.append(el("tbody",{},tr.map(r=>el("tr",{},el("td",{text:(teamsBy[r.t]||{}).name||r.t}),
+      el("td",{class:"num",text:r.g}),el("td",{class:"num em",text:n1(r.m)}),el("td",{class:"num",text:n1(r.b)})))));
+    side.append(card("Flagged shots per game, tracked teams",el("div",{class:"table-wrap"},tt)));
+  }
+  draw();
+}
+
+/* ---------------------------------------------------------- parameters */
+let paramsTimer=null;
+const PDEF=()=>[
+  {k:"FLOOR",label:"Hold value",lo:0.70,hi:1.05,step:0.005,f:v=>v.toFixed(3)+" pts",
+   help:"What a possession is worth when the ball is held and reset. Measured from real catches."},
+  {k:"HOLD_T",label:"Hold needs at least",lo:1,hi:8,step:0.1,f:v=>v.toFixed(1)+" s",
+   help:"Shot clock needed to hold. Below it, a receiver must shoot. Tested at 1.3, 3.6 and 6 s in the Rmd."},
+  {k:"pfail",label:"Interception risk",lo:0.5,hi:2,step:0.05,f:v=>"×"+v.toFixed(2),
+   help:"Scales the lane model's chance that a pass is picked off."},
+  {k:"ARR_FLOOR",label:"Closeout floor",lo:0,hi:4,step:0.25,f:v=>v.toFixed(2)+" ft",
+   help:"The tightest contest a jump-shot receiver can face once the pass arrives."},
+  {k:"DUNKER_D",label:"Dunker spot within",lo:8,hi:16,step:0.5,f:v=>v.toFixed(1)+" ft",
+   help:"Mid-range teammates this close to the rim are priced as lane shots."}
+];
+function simParams(){
+  const body=$("#sim-body"); body.innerHTML="";
+  const prm=simState.prm, base=E.base;
+  if(!simState.base){ simState.base=E.run(base); }
+  const B=simState.base;
+
+  const changed=()=>{const out=[];
+    for(const d of PDEF()) if(Math.abs(prm[d.k]-base[d.k])>1e-9) out.push(d.label+" "+d.f(prm[d.k]));
+    if(prm.prices!==base.prices) out.push("in-sample prices");
+    if(prm.support!==base.support) out.push("support restriction off");
+    if(prm.infl!==base.infl) out.push("no uncertainty correction");
+    if(prm.rimMaxDef4!==base.rimMaxDef4) out.push("rim catches with at most "+prm.rimMaxDef4+" defenders near");
+    if(prm.minPass!==base.minPass) out.push("passes of "+prm.minPass.toFixed(1)+" ft or more");
+    if(prm.maxShotD!==base.maxShotD) out.push("options within "+(Number.isFinite(prm.maxShotD)?prm.maxShotD.toFixed(1)+" ft":"any distance"));
+    if(prm.laneMin>0) out.push("passing line clear by "+prm.laneMin.toFixed(2)+" ft");
+    return out;};
+  const strip=el("div",{class:"changed"});
+  const ctls=el("div",{class:"ctl-grid"});
+  for(const d of PDEF()){
+    const out=el("span",{text:d.f(prm[d.k])});
+    const r=el("input",{type:"range",min:d.lo,max:d.hi,step:d.step,value:prm[d.k],"aria-label":d.label});
+    r.oninput=()=>{prm[d.k]=+r.value;out.textContent=d.f(prm[d.k]);schedule();};
+    ctls.append(el("div",{class:"ctl-row"},el("label",{},d.label,out),r,el("small",{text:d.help+" Default "+d.f(base[d.k])+"."})));
+  }
+  const toggle=(label,get,set,help)=>{const b=el("input",{type:"checkbox"});b.checked=get();
+    b.onchange=()=>{set(b.checked);schedule();};
+    return el("div",{class:"ctl-row"},el("label",{style:"justify-content:flex-start;gap:8px;font-weight:600"},b,label),el("small",{text:help}));};
+  ctls.append(
+    toggle("Out-of-sample prices",()=>prm.prices==="oos",v=>prm.prices=v?"oos":"ins","Prices fit without the ten tracked games, so a shot is not graded on prices it helped set."),
+    toggle("Support restriction",()=>prm.support,v=>prm.support=v,"Drop options whose coverage or passing lane is outside every pass actually completed."),
+    toggle("Uncertainty correction",()=>prm.infl,v=>prm.infl=v,"Subtract the inflation from picking the best of several noisy estimates."));
+  const reset=el("button",{class:"btn-ghost",type:"button",text:"Reset all"});
+  reset.onclick=()=>{simState.prm=Object.assign({},E.base);simParams();};
+  body.append(card("Model settings",strip,ctls,el("div",{style:"margin-top:12px"},reset)));
+
+  // feasibility rules: rim traffic and pass distance are Stage 5's (on by default);
+  // depth and the passing line are audits only (off by default)
+  const P=D.sim.shots; let nm=0,nh=0,nc=0,nl=0,nd=0,na=0;
+  for(let s=0;s<E.shots.n;s++){ if(P.regime[s]!=="Misallocation") continue; nm++;
+    const fl=bestFlags(s); if(!fl) continue; if(fl.heavy)nh++; if(fl.close)nc++; if(fl.lane)nl++; if(fl.deep)nd++; if(fl.any)na++; }
+  const actl=el("div",{class:"ctl-grid"});
+  const aslider=(k,label,lo,hi,step,help)=>{const out=el("span",{text:prm[k]>0?prm[k].toFixed(2)+" ft":"off"});
+    const r=el("input",{type:"range",min:lo,max:hi,step,value:prm[k],"aria-label":label});
+    r.oninput=()=>{prm[k]=+r.value;out.textContent=prm[k]>0?prm[k].toFixed(2)+" ft":"off";schedule();};
+    return el("div",{class:"ctl-row"},el("label",{},label,out),r,el("small",{text:help}));};
+  const rimSel=el("select",{class:"ctl","aria-label":"Rim catches"},[["Infinity","any number"],["3","at most 3"],["2","at most 2"],["1","at most 1"],["0","none"]]
+    .map(o=>{const n=el("option",{value:o[0],text:o[1]});if(String(prm.rimMaxDef4)===o[0])n.selected=true;return n;}));
+  if(![...rimSel.options].some(o=>o.selected)) rimSel.prepend(el("option",{value:String(prm.rimMaxDef4),text:"at most "+prm.rimMaxDef4+" (R)",selected:true}));
+  rimSel.onchange=()=>{prm.rimMaxDef4=rimSel.value==="Infinity"?Infinity:+rimSel.value;schedule();};
+  const deepOut=el("span",{text:Number.isFinite(prm.maxShotD)?prm.maxShotD.toFixed(1)+" ft":"off"});
+  const deepR=el("input",{type:"range",min:24,max:46,step:0.5,value:Number.isFinite(prm.maxShotD)?prm.maxShotD:46,"aria-label":"Deepest shot option"});
+  deepR.oninput=()=>{prm.maxShotD=+deepR.value>=46?Infinity:+deepR.value;deepOut.textContent=Number.isFinite(prm.maxShotD)?prm.maxShotD.toFixed(1)+" ft":"off";schedule();};
+  actl.append(
+    el("div",{class:"ctl-row"},el("label",{},"Rim catch: defenders within 4 ft"),rimSel,
+      el("small",{text:"Drop restricted-area options with more defenders than this within 4 ft at the shot."+(Number.isFinite(E.base.rimMaxDef4)?" Stage 5 allows at most "+E.base.rimMaxDef4+".":"")})),
+    aslider("minPass","Minimum pass distance",0,12,0.5,
+      "Drop teammates closer to the shooter than this: at a couple of feet the 'pass' is the same shot."+(E.base.minPass>0?" Stage 5 uses "+E.base.minPass+" ft.":"")),
+    el("div",{class:"ctl-row"},el("label",{},"Deepest shot option",deepOut),deepR,
+      el("small",{text:"Drop teammates farther from the basket than this: out there a pass is a reset, which the shooter's hold option already covers. Not in Stage 5; off by default."})),
+    aslider("laneMin","Clear passing line, at least",0,4,0.25,
+      "Drop options with a defender this close to the straight line from shooter to receiver, in the event positions at the shot. Not in Stage 5: those positions are one point per player, and Stage 4's lane model already prices interceptions from tracking. Off by default."));
+  body.append(card("Feasibility audit",
+    el("p",{class:"panel-cap",text:"Of the "+nm+" shots R flags as misallocations, the better option it picked is a rim catch in heavy traffic in "+nh+
+      ", within "+AUD.close+" ft of the shooter in "+nc+", more than "+AUD.deep+" ft from the basket in "+nd+", and has a defender within "+AUD.lane+" ft of the passing line in "+nl+" — "+na+
+      " ("+pc(nm?na/nm:0)+") with at least one. The rules below drop such options from every shot and re-run Stage 5, so the tiles show how much the result rests on them."+
+      (E.base.minPass>0||Number.isFinite(E.base.rimMaxDef4)?" Defaults are Stage 5's: the rim and pass-distance rules on, the depth and passing-line rules off.":" This data predates Stage 5's feasibility rules, so all four start off.")}),
+    actl));
+
+  const out=el("div");
+  body.append(out);
+  function schedule(){out.classList.add("busy");clearTimeout(paramsTimer);paramsTimer=setTimeout(draw,140);}
+  function draw(){
+    const ch=changed();
+    strip.innerHTML="";
+    strip.append(el("span",{class:"pill-badge",text:ch.length?ch.length+" changed":"Defaults"}),
+      el("span",{class:"dim",text:ch.length?ch.join(" · "):"Every setting at the value the project uses."}));
+    const Rn=ch.length?E.run(prm):B;
+    out.innerHTML=""; out.classList.remove("busy");
+    // the arrow follows the sign; colour stays neutral (a setting is not good or bad)
+    const dl=(a,b,f)=>{const d=a-b;if(Math.abs(d)<1e-9)return el("span",{class:"dim",text:"no change"});
+      return el("span",{class:d>0?"delta-up":"delta-dn",text:(d>0?"+":"")+f(d)});};
+    const lg=Rn.season?Rn.season.league_pg:NaN, lg0=B.season?B.season.league_pg:NaN;
+    const tileD=(k,v,b,f,note,lowGood)=>el("div",{class:"tile"},el("div",{class:"k",text:k}),
+      el("div",{class:"v num",text:f(v)}),el("div",{class:"n"},dl(v,b,f,lowGood)," · ",note));
+    out.append(el("div",{class:"tiles"},
+      tileD("Allocation loss",lg,lg0,v=>v.toFixed(2),"pts per team-game",true),
+      tileD("Mean loss",Rn.summary.mean,B.summary.mean,v=>v.toFixed(4),"pts per shot",true),
+      tileD("Misallocations",Rn.summary.counts.Misallocation,B.summary.counts.Misallocation,v=>String(Math.round(v)),"shots above "+pc(prm.P_MIS),true),
+      tileD("No loss",Rn.summary.zero,B.summary.zero,v=>(100*v).toFixed(1)+"%","of shots",false)));
+
+    const cal=E.calibrate(prm);
+    const calCard=cal?(()=>{const lo=cal.real-1.96*cal.se,hi=cal.real+1.96*cal.se,ok=cal.pred>=lo&&cal.pred<=hi;
+      const ct=niceTicks(Math.min(...cal.bins.flatMap(b=>[b.pred,b.real-1.96*b.se])),Math.max(...cal.bins.flatMap(b=>[b.pred,b.real+1.96*b.se])),3);
+      const bmx=ct.hi, bmn=ct.lo;
+      const W=360,H=230,L=44,BB=34,T0=10,R0=10,sx=v=>L+(v-bmn)/(bmx-bmn)*(W-L-R0),sy=v=>H-BB-(v-bmn)/(bmx-bmn)*(H-BB-T0);
+      const svg=S("svg",{class:"chart",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Calibration of predicted catch value",style:"max-width:400px"});
+      for(const v of ct.ticks){svg.append(S("line",{class:"grid",x1:L,x2:W-R0,y1:sy(v),y2:sy(v)}),S("text",{x:L-5,y:sy(v)+4,"text-anchor":"end",text:v.toFixed(2)}),
+        S("text",{x:sx(v),y:H-BB+15,"text-anchor":"middle",text:v.toFixed(2)}));}
+      svg.append(S("line",{x1:sx(bmn),y1:sy(bmn),x2:sx(bmx),y2:sy(bmx),stroke:"var(--muted)","stroke-dasharray":"5 4","stroke-width":1.4}),
+        S("text",{x:(L+W-R0)/2,y:H-4,"text-anchor":"middle",text:"predicted catch value (quintiles)"}));
+      cal.bins.forEach(b=>{svg.append(S("line",{x1:sx(b.pred),x2:sx(b.pred),y1:sy(b.real-1.96*b.se),y2:sy(b.real+1.96*b.se),stroke:"var(--accent)","stroke-width":2}));
+        const m=mark("circle",sx(b.pred),sy(b.real),5,"var(--accent)",{"stroke-width":1.5});
+        tipOn(m,`<b>${b.n} catches</b><br>predicted ${b.pred.toFixed(3)} · realised ${b.real.toFixed(3)} ± ${(1.96*b.se).toFixed(3)}`);svg.append(m);});
+      return card("Calibration guardrail",
+        el("div",{class:"changed"},el("span",{class:"status "+(ok?"ok":"bad"),
+          text:(ok?"✓ Calibrated":"⚠ Outside the interval")+" · predicted "+cal.pred.toFixed(3)+" vs realised "+cal.real.toFixed(3)+" ± "+(1.96*cal.se).toFixed(3)})),
+        el("p",{class:"panel-cap",text:"What the model says "+cal.n.toLocaleString()+" real catches were worth, against what those possessions actually scored. A setting that pushes the prediction outside the realised interval is producing numbers the data does not support."}),svg);})():null;
+
+    const S0=B.season, S1=Rn.season;
+    let teamCard=null;
+    if(S0&&S1){
+      const r0=[...S0.teams].sort((a,b)=>b.loss_pg-a.loss_pg).map(t=>t.id), r1=[...S1.teams].sort((a,b)=>b.loss_pg-a.loss_pg).map(t=>t.id);
+      const tt=el("table",{});
+      tt.append(el("thead",{},el("tr",{},["Team","Default","Now","Change","Rank"].map((x,i)=>el("th",{class:"static",style:i?"text-align:right":null,text:x})))));
+      tt.append(el("tbody",{},S1.teams.map(t=>({t,b:S0.teams.find(x=>x.id===t.id)})).sort((a,b)=>b.t.loss_pg-a.t.loss_pg).map(({t,b})=>{
+        const ra=r0.indexOf(t.id)+1,rb=r1.indexOf(t.id)+1;
+        return el("tr",{},el("td",{text:(teamsBy[t.id]||{}).name||t.name}),el("td",{class:"num",text:n2(b.loss_pg)}),
+          el("td",{class:"num em",text:n2(t.loss_pg)}),el("td",{class:"num"},dl(t.loss_pg,b.loss_pg,v=>v.toFixed(2))),
+          el("td",{class:"num",text:rb+(ra!==rb?" (was "+ra+")":"")}));})));
+      teamCard=card("Season allocation loss by team",el("p",{class:"panel-cap",text:"The Stage 8 season model refit on the new shot-level losses and applied to every team's season shot counts — the same chain the Teams tab is built on."}),el("div",{class:"table-wrap"},tt));
+    }
+    out.append(el("div",{class:"grid-2"},teamCard,el("div",{class:"stack"},calCard,
+      card("Shots per regime",el("div",{class:"bars fixed",style:"--lw:156px;--vw:84px"},REG.map(r=>{const a=Rn.summary.counts[r.k],b=B.summary.counts[r.k],
+        mx=Math.max(...REG.map(q=>Math.max(Rn.summary.counts[q.k],B.summary.counts[q.k])));
+        return el("div",{class:"bar-row"},el("div",{class:"bar-label",html:swatch(r.shape,r.c).outerHTML+" "+r.k}),
+          el("div",{class:"bar-track",style:"position:relative"},el("div",{class:"bar-fill",style:`width:${(100*a/mx).toFixed(1)}%;background:${r.c}`}),
+            el("div",{style:`position:absolute;top:-2px;bottom:-2px;left:${(100*b/mx).toFixed(1)}%;width:2px;background:var(--ink);opacity:.55`})),
+          el("div",{class:"bar-val",html:"<b>"+a+"</b>"+(a!==b?" ("+(a>b?"+":"")+(a-b)+")":"")}));})),
+        el("p",{class:"note",text:"Tick: count at default settings."})))));
+    out.append(el("p",{class:"note",text:"Defaults here are the browser engine's own run of Stage 5, so every change is measured against the same Monte Carlo draws. It reproduces R's numbers up to simulation noise; node scripts/check_data.mjs reports by how much."}));
+  }
+  draw();
+}
+
+/* ---------------------------------------------------------- sandbox */
+function simSandbox(si){
+  const body=$("#sim-body"); body.innerHTML="";
+  const sb=simState.sandbox;
+  if(si==null) si=sb.shot!=null?sb.shot:(simState.film.shot!=null?simState.film.shot:
+    [...Array(E.shots.n).keys()].sort((a,b)=>(D.sim.shots.p_better[b]||0)-(D.sim.shots.p_better[a]||0))[0]);
+  if(sb.shot!==si){sb.shot=si;sb.moves=new Map();}
+  // the sandbox scores with whatever the Parameters tab is set to
+  const prm=Object.assign({},E.base,simState.prm||{},{R:2000});
+  const custom=Object.keys(E.base).some(k=>k!=="R"&&simState.prm&&simState.prm[k]!==E.base[k]);
+  const r0=E.scoreShot(si,E.features(si,null),prm);
+
+  const flagged=[...Array(E.shots.n).keys()].filter(s=>D.sim.shots.regime[s]==="Misallocation")
+    .sort((a,b)=>(D.sim.shots.p_better[b]||0)-(D.sim.shots.p_better[a]||0));
+  if(!flagged.includes(si)) flagged.unshift(si);
+  const pick=el("select",{class:"ctl","aria-label":"Shot",style:"max-width:100%"},flagged.map(s=>{
+    const h=shotHeadline(s),o=el("option",{value:s,text:teamLabel(s)+" · "+h.t1});if(s===si)o.selected=true;return o;}));
+  pick.onchange=()=>go("sim","sandbox/"+encodeURIComponent(E.shots.id[+pick.value]));
+  const reset=el("button",{class:"btn-ghost",type:"button",text:"Reset positions"});
+  const toFilm=el("button",{class:"btn-ghost",type:"button",text:"Back to film room"});
+  toFilm.onclick=()=>go("sim","film/"+encodeURIComponent(E.shots.id[si]));
+  const strip=el("div",{class:"changed"});
+  body.append(card(null,el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center"},pick,reset,toFilm),
+    el("p",{class:"note",text:"Drag a teammate or a defender, or focus one and use the arrow keys. The shooter and his shot are held fixed; every passing option is re-scored from the new positions with the same Stage 4 and 5 rules"+
+      (custom?", using the settings you changed on the Parameters tab.":".")})));
+
+  const ctx=courtSVG(si,{editable:true});
+  const left=el("div",{class:"card"},el("div",{class:"card-body"},strip,el("div",{class:"court-wrap"},ctx.svg),courtKey()));
+  const right=el("div",{class:"stack"});
+  body.append(el("div",{class:"grid-2 lean-left-sm"},left,right));
+
+  // baseline check: options rebuilt from positions against the model's own
+  const fromPos=E.features(si,null), stored=E.baseRows(si);
+  let md=0; fromPos.forEach(a=>{const b=stored.find(x=>String(x.player)===String(a.player));
+    if(b) for(const k of ["def1","pass_dist","lane_clear","pass_len"]) if(isFinite(a[k])&&isFinite(b[k])) md=Math.max(md,Math.abs(a[k]-b[k]));});
+
+  let drag=null, raf=0;
+  function recompute(){
+    const rows=E.features(si,sb.moves), r=E.scoreShot(si,rows,prm);
+    const vals=new Map(); r.opts.forEach(o=>{if(o.included)vals.set(String(o.pid),o.ev);});
+    const best=r.source==="teammate"&&r.best?r.best.pid:null;
+    drawPlayers(ctx,si,shotPlayers(si,sb.moves),{best,values:vals,shooterVal:r.v_taken,editable:true,onDown});
+    const moved=[...sb.moves.values()].filter(m=>Math.hypot(m[0],m[1])>0.05);
+    const far=moved.some(m=>Math.hypot(m[0],m[1])>6);
+    strip.innerHTML="";
+    strip.append(el("span",{class:"pill-badge",text:moved.length?moved.length+" moved":"Real positions"}),
+      far?el("span",{class:"status bad",text:"⚠ A player is more than 6 ft from where he was. The model is extrapolating."}):
+        el("span",{class:"dim",text:"Rebuilt from positions, options match the model's to "+(md<1e-3?"<0.001":md.toFixed(3))+" ft."}));
+    reset.disabled=!moved.length;
+    right.innerHTML="";
+    const dv=(a,b,f)=>{const d=a-b;return Math.abs(d)<5e-4?"":" ("+(d>0?"+":"")+f(d)+")";};
+    const reg=regOf(r.regime);
+    right.append(card("Result",el("div",{class:"kvs k4"},
+      el("div",{},el("b",{text:"Shot taken"}),el("span",{text:n2(r.v_taken)})),
+      el("div",{},el("b",{text:"Best option"}),el("span",{text:n2(r.best_c)+dv(r.best_c,r0.best_c,n2)})),
+      el("div",{},el("b",{text:"Loss"}),el("span",{text:r.loss_c.toFixed(3)+dv(r.loss_c,r0.loss_c,v=>v.toFixed(3))})),
+      el("div",{},el("b",{text:"P(better existed)"}),el("span",{text:Math.round(100*r.p_better)+"%"}))),
+      el("div",{class:"changed",style:"margin:0"},el("span",{class:"pill-badge",html:swatch(reg.shape,reg.c).outerHTML+" "+r.regime}),
+        el("span",{class:"dim",text:r.source==="hold"?"Best alternative: hold the ball ("+n2(r.hold)+")":
+          r.best?"Best alternative: "+pname(r.best.pid)+", "+(r.best.dunker?"dunker spot":r.best.zone_priced):"No feasible alternative"}))));
+    const t=el("table",{class:"opt-table"});
+    t.append(el("thead",{},el("tr",{},["Option","Zone","Def.","Lane","Pass fails","Option value"].map((x,i)=>el("th",{class:"static",style:i?"text-align:right":null,text:x})))));
+    t.append(el("tbody",{},[...r.opts].sort((a,b)=>(b.included?b.ev:-9)-(a.included?a.ev:-9)).map(o=>{
+      const isB=best!=null&&String(o.pid)===String(best);
+      const o0=r0.opts.find(q=>String(q.player)===String(o.player));
+      return el("tr",{class:isB?"best-row":(o.included?"":"dim-row")},el("td",{text:pname(o.pid)}),
+        el("td",{class:"num",text:o.dunker?"Dunker spot":o.zone_priced}),el("td",{class:"num",text:n1(o.def1)+" ft"}),
+        el("td",{class:"num",text:isFinite(o.lane_clear)?n1(o.lane_clear)+" ft":"–"}),el("td",{class:"num",text:pc(o.p_fail)}),
+        o.included?el("td",{class:"num",text:n2(o.ev)+(o0&&o0.included?dv(o.ev,o0.ev,n2):"")}):whyCell(o.reason));})));
+    right.append(card("Options, re-scored",el("div",{class:"table-wrap"},t),
+      el("p",{class:"note",text:"Changes in brackets are against the real positions, scored by this same engine."})));
+  }
+  function onDown(e,p,node){
+    if(e.type==="keydown"){
+      const st={ArrowUp:[-0.5,0],ArrowDown:[0.5,0],ArrowLeft:[0,-0.5],ArrowRight:[0,0.5]}[e.key];
+      if(!st) return; e.preventDefault();
+      const m=sb.moves.get(String(p.player))||[0,0]; sb.moves.set(String(p.player),[m[0]+st[0],m[1]+st[1]]);
+      recompute(); const n=ctx.layer.querySelector(`[aria-label="${node.getAttribute("aria-label")}"]`); if(n) n.focus(); return;
+    }
+    e.preventDefault(); node.setPointerCapture&&node.setPointerCapture(e.pointerId);
+    const pt=ctx.svg.createSVGPoint(), inv=ctx.svg.getScreenCTM().inverse();
+    pt.x=e.clientX; pt.y=e.clientY; const s=pt.matrixTransform(inv);
+    const m0=sb.moves.get(String(p.player))||[0,0];
+    drag={p,start:{cx:s.x,cy:s.y},m0};
+  }
+  ctx.svg.addEventListener("pointermove",e=>{if(!drag)return;
+    const pt=ctx.svg.createSVGPoint(), inv=ctx.svg.getScreenCTM().inverse();
+    pt.x=e.clientX; pt.y=e.clientY; const s=pt.matrixTransform(inv);
+    let dx=drag.m0[0]+(s.y-drag.start.cy), dy=drag.m0[1]+(s.x-drag.start.cx);
+    const bx=drag.p.x0+dx, by=drag.p.y0+dy;
+    dx-= Math.max(bx-(-1),0)+Math.min(bx-(-45.5),0); dy-= Math.max(by-24.2,0)+Math.min(by+24.2,0);
+    sb.moves.set(String(drag.p.player),[dx,dy]);
+    if(!raf) raf=requestAnimationFrame(()=>{raf=0;recompute();});
+  });
+  const end=()=>{drag=null;};
+  ctx.svg.addEventListener("pointerup",end); ctx.svg.addEventListener("pointercancel",end);
+  reset.onclick=()=>{sb.moves=new Map();recompute();};
+  recompute();
+}
+
+/* ------------------------------------------------------------ teams grid */
+$("#teams-intro").textContent =
+  "Season-long allocation loss for all "+D.teams.length+" "+D.meta.league+
+  " teams, in points given up per game. Select a team for its roster, shot mix "+
+  "and data coverage.";
+
+// Rank by loss is fixed regardless of the display order chosen below.
+const byLoss=[...D.teams].sort((a,b)=>b.loss_pg-a.loss_pg);
+
+const ORDERS={
+  loss:(a,b)=>b.loss_pg-a.loss_pg,
+  name:(a,b)=>a.name.localeCompare(b.name),
+  rec :(a,b)=>(b.w/(b.w+b.l))-(a.w/(a.w+a.l)) || b.ps-b.pa-(a.ps-a.pa)
+};
+const grid=$("#team-grid");
+
+function renderGrid(key){
+  grid.innerHTML="";
+  [...D.teams].sort(ORDERS[key]).forEach(t=>{
+    const card=el("button",{class:"team-card",type:"button",
+      "aria-label":t.name+", "+n2(t.loss_pg)+" points lost per game"},
+      el("div",{class:"crest"}, t.logo?el("img",{src:t.logo,alt:""}):el("span",{text:t.abbrev})),
+      el("div",{class:"team-name",text:t.name}),
+      el("div",{class:"team-rec num",
+        text:(hasRec(t)?recText(t)+"  ·  ":"")+t.games+" g"}),
+      el("div",{class:"team-stat"},
+        el("span",{class:"v num",text:n2(t.loss_pg)}),
+        el("span",{class:"u",html:"pts lost<br>per game"})));
+    card.onclick=()=>go("team",t.id);
+    card.onmousemove=e=>showTip(e,"<b>"+t.name+"</b><br>"+n2(t.loss_pg)+
+      " pts lost / game<br><span style='opacity:.75'>95% CI "+n2(t.lo_pg)+"–"+n2(t.hi_pg)+"</span>");
+    card.onmouseleave=hideTip;
+    grid.append(card);
+  });
+}
+// Hide the standings sort when the bundle was built without supplemental data.
+if(!D.teams.some(hasRec)) $("#team-sort").querySelector('[data-k="rec"]').remove();
+$("#team-sort").querySelectorAll("button").forEach(b=>{
+  b.onclick=()=>{
+    $("#team-sort").querySelectorAll("button")
+      .forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+    renderGrid(b.dataset.k); hideTip();
+  };
+});
+renderGrid("loss");
+
+/* ------------------------------------------------------------ team detail */
+function renderTeam(id){
+  const t=teamsBy[id];
+  const ps=(roster[id]||[]).slice().sort((a,b)=>b.att-a.att);
+  const body=$("#team-body"); body.innerHTML="";
+
+  body.append(el("div",{class:"detail-head"},
+    el("div",{class:"crest"}, t.logo?el("img",{src:t.logo,alt:""}):el("span",{text:t.abbrev})),
+    el("div",{class:"detail-title"},
+      el("h1",{text:t.name}),
+      el("p",{text:[D.meta.league+" "+D.meta.season,
+        hasRec(t) ? recText(t)+" ("+pc(t.w/(t.w+t.l))+")" : null,
+        (t.ps!=null&&t.pa!=null) ? n1(t.ps)+" / "+n1(t.pa)+" pts per game" : null
+        ].filter(Boolean).join("  ·  ")}))));
+
+  const rank=byLoss.findIndex(x=>x.id===id)+1;
+  body.append(el("div",{class:"tiles"},
+    tile("Allocation loss", n2(t.loss_pg), "points per game · "+ord(rank)+" of "+D.teams.length),
+    tile("95% interval", n2(t.lo_pg)+" – "+n2(t.hi_pg), "points per game"),
+    tile("Per 100 poss.", n2(t.per100), "league mean "+n2(D.league.per100_mean)),
+    tile("Roster priced", String(ps.length), "players with season prices")));
+
+  body.append(el("div",{class:"cols"}, coverageCard(t), mixCard(t)));
+
+  const tbl=el("div",{class:"card"},
+    el("div",{class:"card-head"},el("h3",{text:"Roster — season shot prices by zone"})),
+    el("div",{class:"card-body"},
+      el("p",{class:"note",style:"margin:0 0 12px",
+        html:"Expected points per attempt from each zone, shrunk toward the league rate where a "+
+             "player's sample is thin. Darker cells are worth more. Click a column to sort."}),
+      rosterTable(ps)));
+  body.append(tbl);
+}
+function ord(n){return n+(["th","st","nd","rd"][(n%100-20)%10]||["th","st","nd","rd"][n%100]||"th");}
+function tile(k,v,note){
+  return el("div",{class:"tile"},el("div",{class:"k",text:k}),
+    el("div",{class:"v num",text:v}),el("div",{class:"n",text:note}));
+}
+
+function coverageCard(t){
+  const dl=el("dl",{class:"kv"});
+  const row=(k,v)=>{dl.append(el("dt",{text:k}),el("dd",{class:"num",text:v}));};
+  row("Season games in aggregates", t.games+" of 34");
+  row("Possessions", Math.round(t.poss).toLocaleString());
+  row("Possessions per game", n1(t.poss/t.games));
+  dl.append(el("div",{class:"sep"}));
+  row("Games with tracking data", t.tracked_games+" of "+D.meta.tracking_games);
+  row("Evidence tier", t.tracked_games>0?"Tracking + season":"Season only");
+  return el("div",{class:"card"},
+    el("div",{class:"card-head"},el("h3",{text:"Data coverage"})),
+    el("div",{class:"card-body"}, dl,
+      el("p",{class:"note",html:
+        "The season layer covers "+D.meta.season_games_covered+" of "+D.meta.season_games_total+
+        " league games — the rest are mostly playoffs. Per-game rates are unaffected; "+
+        "season totals understate teams with fewer covered games.<br><br>"+
+        (t.tracked_games>0
+          ? "Tracking-derived results for this team come from "+t.tracked_games+
+            " game"+(t.tracked_games>1?"s":"")+", so player-level decision measures are thin."
+          : "This team has no tracking games, so its loss figure is estimated from season "+
+            "shot mix rather than measured possession by possession.")})));
+}
+
+/* --------------------------------------------------- shot-mix chart */
+function mixCard(t){
+  const W=520,RH=38,PT=12,PB=30,L=96,R=58;
+  const H=PT+ZONES.length*RH+PB;
+  const max=Math.max(...ZONES.map(z=>Math.max(
+    t.zone_share[z.key], D.league.zone_share_hi[z.key])))*1.10;
+  const x=v=>L+(v/max)*(W-L-R);
+
+  const svg=['<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+
+    '" role="img" aria-label="Team shot share by zone against the league range">'];
+  for(let g=0; g<=max; g+=0.10){
+    svg.push('<line x1="'+x(g).toFixed(1)+'" y1="'+PT+'" x2="'+x(g).toFixed(1)+'" y2="'+(H-PB+4)+
+      '" stroke="var(--line)" stroke-width="1"/>');
+    svg.push('<text x="'+x(g).toFixed(1)+'" y="'+(H-PB+18)+'" text-anchor="middle" font-size="10.5" '+
+      'fill="var(--muted)" font-family="var(--sans)">'+Math.round(g*100)+'%</text>');
+  }
+  ZONES.forEach((z,i)=>{
+    const cy=PT+i*RH+RH/2;
+    const lo=x(D.league.zone_share_lo[z.key]), hi=x(D.league.zone_share_hi[z.key]);
+    const mu=x(D.league.zone_share_mean[z.key]), v=x(t.zone_share[z.key]);
+    svg.push('<text x="'+(L-12)+'" y="'+(cy+4)+'" text-anchor="end" font-size="12" '+
+      'fill="var(--ink)" font-family="var(--sans)">'+z.label+'</text>');
+    svg.push('<rect x="'+lo.toFixed(1)+'" y="'+(cy-5)+'" width="'+Math.max(2,hi-lo).toFixed(1)+
+      '" height="10" rx="4" fill="var(--surface-2)" stroke="var(--line)"/>');
+    svg.push('<line x1="'+mu.toFixed(1)+'" y1="'+(cy-7)+'" x2="'+mu.toFixed(1)+'" y2="'+(cy+7)+
+      '" stroke="var(--muted)" stroke-width="2"/>');
+    svg.push('<circle cx="'+v.toFixed(1)+'" cy="'+cy+'" r="5.5" fill="var(--accent)" '+
+      'stroke="var(--surface)" stroke-width="2"/>');
+    svg.push('<text x="'+(W-R+10)+'" y="'+(cy+4)+'" font-size="12" font-weight="600" '+
+      'fill="var(--ink)" font-family="var(--sans)" style="font-variant-numeric:tabular-nums">'+
+      pc(t.zone_share[z.key])+'</text>');
+    svg.push('<rect x="0" y="'+(cy-RH/2)+'" width="'+W+'" height="'+RH+
+      '" fill="transparent" data-z="'+i+'"/>');
+  });
+  svg.push('</svg>');
+
+  const wrap=el("div",{html:svg.join("")});
+  wrap.addEventListener("mousemove",e=>{
+    const h=e.target.getAttribute&&e.target.getAttribute("data-z");
+    if(h==null){hideTip();return;}
+    const z=ZONES[+h];
+    showTip(e,"<b>"+z.label+"</b><br>"+t.abbrev+" "+pc(t.zone_share[z.key])+
+      " of attempts<br><span style='opacity:.75'>league "+pc(D.league.zone_share_lo[z.key])+
+      "–"+pc(D.league.zone_share_hi[z.key])+", median "+pc(D.league.zone_share_mean[z.key])+
+      "</span>");
+  });
+  wrap.addEventListener("mouseleave",hideTip);
+
+  return el("div",{class:"card"},
+    el("div",{class:"card-head"},el("h3",{text:"Shot mix against the league"})),
+    el("div",{class:"card-body"},
+      el("p",{class:"chart-key"},
+        el("span",{html:'<span class="key-swatch"></span>league 10th–90th percentile'}),
+        el("span",{html:'<span class="key-dot"></span>'+t.name})),
+      el("div",{class:"chart-scroll"}, wrap)));
+}
+
+/* --------------------------------------------------- roster table */
+function rosterTable(ps){
+  const cols=[
+    {k:"name", label:"Player", t:"s"},
+    {k:"type", label:"Type",   t:"s"},
+    {k:"att",  label:"Att",    t:"n", f:v=>Math.round(v).toLocaleString()},
+    {k:"usage",label:"Usage",  t:"n", f:n1, title:"Attempts per 100 possessions played"},
+    {k:"value_wtd",label:"Pts / shot", t:"n", f:n2,
+     title:"Attempt-weighted expected points per shot across his zones"}
+  ].concat(ZONES.map(z=>({k:"z:"+z.key, label:z.short, t:"z", zone:z})));
+
+  const get=(p,c)=> c.t==="z" ? (p.zones[c.zone.key]||{}).value : p[c.k];
+
+  // Sequential tint is scaled across every priced zone attempt on this roster.
+  const vals=[];
+  ps.forEach(p=>ZONES.forEach(z=>{const c=p.zones[z.key]; if(c&&c.att>0)vals.push(c.value);}));
+  vals.sort((a,b)=>a-b);
+  const qv=p=>vals.length?vals[Math.min(vals.length-1,Math.floor(p*(vals.length-1)))]:0;
+  const cuts=[qv(.2),qv(.4),qv(.6),qv(.8)];
+  const RAMP=["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)"];
+  const step=v=>{let i=0; while(i<4&&v>cuts[i])i++; return i;};
+
+  let sort={k:"att",dir:-1};
+  const table=el("table",{class:"roster"});
+  const thead=el("thead"), tbody=el("tbody");
+  table.append(thead,tbody);
+
+  function head(){
+    thead.innerHTML="";
+    const tr=el("tr");
+    cols.forEach(c=>{
+      const th=el("th",{role:"button",tabindex:"0",
+        title:c.title||("Sort by "+c.label),
+        "aria-sort": sort.k===c.k ? (sort.dir===1?"ascending":"descending") : "none"});
+      th.append(c.label);
+      if(sort.k===c.k) th.append(el("span",{class:"arrow",text:sort.dir===1?"▲":"▼"}));
+      const act=()=>{ sort = sort.k===c.k ? {k:c.k,dir:-sort.dir}
+                                          : {k:c.k,dir:(c.t==="s"?1:-1)}; head(); rows(); };
+      th.onclick=act;
+      th.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();act();}};
+      tr.append(th);
+    });
+    thead.append(tr);
+  }
+  function rows(){
+    const c=cols.find(x=>x.k===sort.k);
+    const sorted=[...ps].sort((a,b)=>{
+      const va=get(a,c), vb=get(b,c);
+      if(va==null&&vb==null)return 0; if(va==null)return 1; if(vb==null)return -1;
+      return (c.t==="s" ? String(va).localeCompare(String(vb)) : va-vb) * sort.dir;
+    });
+    tbody.innerHTML="";
+    sorted.forEach(p=>{
+      const tr=el("tr");
+      cols.forEach(col=>{
+        if(col.t==="z"){
+          const cell=p.zones[col.zone.key];
+          const td=el("td",{class:"zcell"});
+          if(!cell||cell.att===0){ td.append(el("span",{class:"dim",text:"–"})); }
+          else{
+            const sp=el("span",{class:"pill num",text:n2(cell.value)});
+            sp.style.background=RAMP[step(cell.value)];
+            td.append(sp);
+            td.onmousemove=e=>showTip(e,"<b>"+p.name+"</b><br>"+col.zone.label+"<br>"+
+              n2(cell.value)+" pts per attempt · "+cell.att+" attempts");
+            td.onmouseleave=hideTip;
+          }
+          tr.append(td);
+        } else if(col.k==="type"){
+          tr.append(el("td",{},el("span",{class:"tag",text:p.type})));
+        } else {
+          const v=get(p,col);
+          tr.append(el("td",{class:col.t==="n"?"num":"",
+            text: col.f? col.f(v) : (v==null?"–":v)}));
+        }
+      });
+      tbody.append(tr);
+    });
+  }
+  head(); rows();
+  return el("div",{class:"table-wrap"},table);
+}
+
+/* ------------------------------------------------------------ boot */
+if(location.hash) route(); else { $("#app").hidden=true; $("#splash").hidden=false; }
+})();
+</script>
+</body>
+</html>
