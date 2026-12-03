@@ -1,5 +1,19 @@
-# SAL_608_Final_Project
-SAL 608 Final Project Analysis
+# SAL 608 Final Project
+
+Final Project Analysis: Shot Misallocation In Liga Endesa ACB 
+
+**Question:** What makes one shot better than another?
+
+**Prompt:** Use tracking and contextual data to explore how player positioning, defensive pressure, movement, spacing and game context influence shot selection and shot quality.
+
+The Basketball challenge uses SkillCorner's Liga Endesa ACB dataset 2025/2026, providing access to multiple layers of data for analysis and research.
+
+**INCLUDES:**
+
+Season-level aggregated Dynamic Events data for shots, picks and drives from 327 games
+10 games of XY Tracking Data
+Game Intelligence Dynamic Events for those 10 games
+Supporting documentation
 
 # Shot Allocation — interactive front end
 
