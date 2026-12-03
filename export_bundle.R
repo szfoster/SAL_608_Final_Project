@@ -1081,6 +1081,23 @@ model_json <- if (RUN_MODEL) safe("model", {
   tg <- long |> group_by(gameId, offTeamId, model) |>
     summarise(actual = sum(actual), predicted = sum(predicted), .groups = "drop")
   team_m <- tg |> group_by(model) |> metr(neg = FALSE)
+
+  # Training results: each model fit on all the games and scored on the same
+  # games, for the train-vs-test table on the Slides tab. If anything here
+  # fails, the table shows test results only and the rest of the export goes on.
+  train_m <- tryCatch({
+    lg_full <- glm(loss_occurs ~ zone5 + c2 + c3 + od2 + od3, data = md, family = binomial)
+    gm_full <- glm(fml, data = filter(md, loss_c > 0), family = Gamma(link = "log"))
+    p_lm_full <- predict(lm_full, newdata = md)
+    tibble(actual = md$loss_c,
+           pred_naive = mean(md$loss_c), pred_lm = p_lm_full,
+           pred_lm_clipped = pmax(p_lm_full, 0),
+           pred_rf = predict(rf_full, newdata = md),
+           pred_twopart = predict(lg_full, newdata = md, type = "response") *
+                          predict(gm_full, newdata = md, type = "response")) |>
+      pivot_longer(starts_with("pred_"), names_to = "model", values_to = "predicted") |>
+      group_by(model) |> metr()
+  }, error = \(e) { message("training metrics skipped: ", conditionMessage(e)); NULL })
   tg_wide <- tg |> pivot_wider(names_from = model, values_from = predicted) |>
     transmute(game = as.character(gameId), team = team_slug_of(offTeamId),
               team_name = team_name_of(offTeamId), actual,
@@ -1099,6 +1116,7 @@ model_json <- if (RUN_MODEL) safe("model", {
                   pred_twopart = "Two-part"),
     shot = pmap(shot_m, \(...) list(...)),
     team = pmap(team_m, \(...) list(...)),
+    train = if (is.null(train_m)) NULL else pmap(train_m, \(...) list(...)),
     team_games = pmap(tg_wide, \(...) list(...)),
     coef = map(seq_len(nrow(cf)), \(i) list(term = unname(term_lab[rownames(cf)[i]] %or% rownames(cf)[i]),
                                             est = cf[i, 1], se = cf[i, 2], p = cf[i, 4])),

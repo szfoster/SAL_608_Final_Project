@@ -8435,6 +8435,50 @@ shot_metrics <- cv_long |>
 shot_metrics
 ```
 
+## Training against test results
+
+The requirement is to compare each model's training and test results before
+choosing one. Training here means the model fit on all ten games and scored on
+those same games (the in-sample predictions above); test means the
+leave-one-game-out predictions, where each game is predicted by a model that
+never saw it. A model whose error jumps from training to test has learned the
+ten games rather than the pattern.
+
+```{r mc-train-test}
+# Training (in-sample) error for each model, from the full-data fits above
+train_metrics <- model_data |>
+  transmute(actual = loss_c,
+            pred_lm, pred_lm_clipped = pmax(pred_lm, 0),
+            pred_rf, pred_twopart) |>
+  pivot_longer(starts_with("pred_"), names_to = "model", values_to = "predicted") |>
+  group_by(model) |>
+  summarise(train_MAE  = mean(abs(actual - predicted)),
+            train_RMSE = sqrt(mean((actual - predicted)^2)),
+            train_R2   = 1 - sum((actual - predicted)^2) /
+                             sum((actual - mean(actual))^2),
+            .groups = "drop")
+
+# Side by side with the test (leave-one-game-out) error; the R-squared drop is
+# how much each model loses on games it has not seen
+train_test <- train_metrics |>
+  inner_join(shot_metrics |>
+               select(model, test_MAE = MAE, test_RMSE = RMSE, test_R2 = R_squared),
+             by = "model") |>
+  mutate(R2_drop = train_R2 - test_R2) |>
+  arrange(test_MAE)
+train_test
+```
+
+On the training games the
+`r tolower(model_labels[[train_test$model[which.min(train_test$train_MAE)]]])`
+fits best (MAE `r mc_d4(min(train_test$train_MAE))`), while on unseen games the
+`r tolower(model_labels[[train_test$model[1]]])` has the lowest error
+(MAE `r mc_d4(train_test$test_MAE[1])`). The largest drop in R-squared from
+training to test is the
+`r tolower(model_labels[[train_test$model[which.max(train_test$R2_drop)]]])`'s
+(`r mc_d3(max(train_test$R2_drop))`), so the choice of model rests on the test
+columns, not the training fit.
+
 Leave-one-game-out cross-validation was used to compare the predictive
 performance of multiple linear regression, clipped linear regression, random
 forest regression, and the two-part model against a naive baseline. Each of the

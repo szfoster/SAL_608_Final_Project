@@ -341,6 +341,89 @@ tbody td{border-bottom:1px solid var(--line)}
           text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .sn-next{text-align:right;margin-left:auto}
 
+/* ============================================================ slides */
+.slide-wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;align-items:start}
+.slide-wrap > *{min-width:0}
+@media (max-width:900px){.slide-wrap{grid-template-columns:minmax(0,1fr);gap:16px}}
+.slide-side{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px;
+            max-height:calc(100vh - 96px);overflow:auto;padding-bottom:8px}
+@media (max-width:900px){.slide-side{position:static;max-height:none}}
+.slide-side .rail{position:static}
+.slide-side .rail-btn{padding-top:5px;padding-bottom:5px}
+.slide-side .rb-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rail-group{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+            font-weight:600;margin:10px 0 4px 12px}
+.reqs{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:10px 12px}
+.reqs h4{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+         font-weight:600;margin:0 0 6px}
+.reqs-grid{display:flex;flex-wrap:wrap;gap:5px}
+.req-item{display:inline-flex;gap:5px;align-items:baseline;font:inherit;font-size:12px;
+          background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 9px;
+          color:var(--muted);cursor:pointer;text-align:left}
+.req-item.done{background:var(--ok-bg);border-color:var(--ok-line)}
+.req-item:hover{color:var(--accent)}
+.req-item .ck{flex:0 0 14px;text-align:center;font-weight:700}
+.req-item.done{color:var(--ink)} .req-item.done .ck{color:var(--ok)}
+.req-tag{display:inline-block;font-size:10.5px;letter-spacing:.06em;font-weight:600;
+         border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent);
+         border-radius:999px;padding:2px 8px;margin-right:6px}
+.slide{background:var(--surface);border:1px solid var(--line);border-radius:14px;
+       box-shadow:var(--shadow);padding:34px 38px 30px;min-height:min(560px,calc(100vh - 170px));
+       display:flex;flex-direction:column}
+@media (max-width:560px){.slide{padding:22px 18px}}
+.slide-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}
+.slide-kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.slide-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.slide h1{font-family:var(--serif);font-weight:500;font-size:34px;letter-spacing:-.02em;
+          line-height:1.15;margin:0 0 16px;text-wrap:balance}
+.slide-lines{margin:0 0 20px;padding-left:20px;max-width:72ch}
+.slide-lines li{font-size:17px;line-height:1.55;margin-bottom:8px}
+.slide-lines li::marker{color:var(--accent)}
+.slide-viz{display:flex;flex-direction:column;gap:12px;margin-bottom:18px}
+.slide-viz .tiles{margin-bottom:0}
+.slide-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
+.slide-go .go-btn{font:inherit;font-size:13.5px;font-weight:550;cursor:pointer;border-radius:999px;
+                  padding:8px 16px;border:1px solid var(--accent);background:var(--accent);color:#fff}
+.slide-go .go-btn:hover{filter:brightness(1.08)}
+.slide-go .go-lab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+                  font-weight:600;align-self:center;margin-right:4px}
+.slide-notes{margin-top:14px;font-size:13.5px;color:var(--muted);line-height:1.55;
+             border-left:3px solid var(--line);padding:4px 0 4px 12px}
+.slide-notes b{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
+.slide-ctl{display:flex;justify-content:space-between;gap:10px;margin-top:14px;align-items:center}
+.slide-ctl .hint{font-size:12px;color:var(--muted)}
+.slide.title-slide{justify-content:center;text-align:left;background:
+  linear-gradient(160deg,var(--accent-soft),var(--surface) 60%)}
+.slide.title-slide h1{font-size:46px;margin-bottom:12px}
+.slide.title-slide .slide-lines{list-style:none;padding:0}
+.slide.title-slide .slide-lines li:first-child{font-size:21px;color:var(--ink)}
+.slide.title-slide .slide-lines li{color:var(--muted)}
+.ex-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+@media (max-width:700px){.ex-grid{grid-template-columns:1fr}}
+.ex-card{border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;background:var(--surface)}
+.ex-card .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.ex-card .who{font-size:20px;font-weight:600;margin:6px 0 2px}
+.ex-card .what{font-size:13.5px;color:var(--muted)}
+.ex-card .xp{font-size:30px;font-weight:600;margin-top:10px;font-variant-numeric:tabular-nums}
+.ex-card .xp small{font-size:12px;font-weight:500;color:var(--muted);margin-left:5px}
+.ex-card.alt{border-color:var(--ok-line);background:var(--ok-bg)}
+.ex-mid{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:0 6px;text-align:center}
+.ex-mid .gap{font-size:26px;font-weight:700;color:var(--bad);font-variant-numeric:tabular-nums}
+.ex-mid small{font-size:11.5px;color:var(--muted)}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tool-card{font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line);border-radius:var(--radius);
+           background:var(--surface);padding:16px 18px;color:var(--ink)}
+.tool-card:hover{border-color:var(--accent-line);background:var(--accent-soft)}
+.tool-card b{display:block;font-size:15px;margin-bottom:4px}
+.tool-card span{font-size:13px;color:var(--muted);line-height:1.45}
+.tbl-best td{font-weight:600}
+@media print{
+  .appbar,footer,.slide-side,.slide-ctl,.slide-notes,.slide-go,#banner-slot,.page-head{display:none !important}
+  .slide-wrap{display:block}
+  .slide{box-shadow:none;border:0;min-height:0;page-break-after:always;break-after:page;padding:0 0 10px}
+  body{background:#fff}
+}
+
 /* ============================================================ shared: charts & controls */
 .chart{display:block;width:100%;overflow:visible}
 .chart text{font-family:var(--sans);fill:var(--muted);font-size:11px}
@@ -571,6 +654,18 @@ footer hr{border:0;border-top:1px solid var(--line);margin:0 0 16px}
       <div id="team-body"></div>
     </section>
 
+    <!-- view: slides ------------------------------------------------ -->
+    <section id="view-slides" class="view" hidden>
+      <div class="slide-wrap">
+        <aside class="slide-side">
+          <nav class="rail" id="slide-rail" aria-label="Slides"></nav>
+          <div class="reqs" id="slide-reqs"></div>
+          <button class="btn-ghost" id="slide-print" type="button">Print all slides (PDF)</button>
+        </aside>
+        <div id="slide-body"></div>
+      </div>
+    </section>
+
     <!-- view: stages ------------------------------------------------ -->
     <section id="view-stages" class="view" hidden>
       <div class="page-head">
@@ -657,6 +752,7 @@ footer hr{border:0;border-top:1px solid var(--line);margin:0 0 16px}
 
 <script src="data.js"></script>
 <script src="engine.js"></script>
+<script src="slides.js"></script>
 <script>
 (function(){
 "use strict";
@@ -722,7 +818,7 @@ $("#sp-foot").innerHTML      =
   " tracking games, "+D.meta.season_games_covered+" of "+D.meta.season_games_total+
   " season games<br>Data: "+D.meta.source;
 
-$("#enter").onclick = ()=>go("teams");
+$("#enter").onclick = ()=>go(window.APP_SLIDES&&window.APP_SLIDES.slides?"slides":"teams");
 $("#home-mark").textContent = D.meta.project;
 $("#home-mark").onclick = ()=>{
   location.hash=""; $("#app").hidden=true; $("#splash").hidden=false; scrollTo(0,0);
@@ -746,6 +842,7 @@ if(D.meta.fixture){
 /* ------------------------------------------------------------ nav */
 // Sections whose data is missing from the bundle are left out of the nav.
 const NAV=[
+  {id:"slides",  label:"Slides",       when:()=>!!(window.APP_SLIDES&&window.APP_SLIDES.slides)},
   {id:"teams",   label:"Teams"},
   {id:"compare", label:"Compare"},
   {id:"model",   label:"Model",        when:()=>!!D.model},
@@ -760,12 +857,13 @@ NAV.forEach(s=>{
 });
 
 /* ------------------------------------------------------------ router */
-const state={view:"teams",team:null,stage:0,sim:"film",shot:null};
+const state={view:"teams",team:null,stage:0,sim:"film",shot:null,slide:1};
 
 function go(view,arg){
   location.hash = view==="team"   ? "#/team/"+arg
                 : view==="stages" ? "#/stages/"+(arg==null?state.stage:arg)
                 : view==="sim"    ? "#/sim/"+(arg||state.sim)
+                : view==="slides" ? "#/slides/"+(arg==null?state.slide:arg)
                 : "#/"+view+(arg?"/"+arg:"");
 }
 function route(){
@@ -782,10 +880,11 @@ function route(){
   }
   if(view!=="team" && !NAV.some(s=>s.id===view)) view="teams";
   if(view==="stages" && !STAGES.length) view="teams";
+  if(view==="slides") state.slide=Math.min(Math.max(1,parseInt(h[1],10)||state.slide),SLIDES.length);
 
-  const changed = view!==state.view || (view==="team" && team!==state.team);
+  const changed = view!==state.view || (view==="team" && team!==state.team) || view==="slides";
   state.view=view; state.team=team;
-  for(const v of ["teams","team","stages","compare","model","sim","impact"])
+  for(const v of ["teams","team","stages","compare","model","sim","impact","slides"])
     $("#view-"+v).hidden = view!==v;
   $("#view-stub").hidden = true;
 
@@ -800,6 +899,7 @@ function route(){
   else if(view==="model")   renderModel();
   else if(view==="sim")     renderSim(h[1], h[2]);
   else if(view==="impact")  renderImpact(h[1]);
+  else if(view==="slides")  renderSlide(state.slide);
   hideTip();
   if(changed) scrollTo(0,0);
 }
@@ -1871,7 +1971,7 @@ function impSample(box){
 
 /* ============================================================ simulator */
 let E=null, simInit=false;
-const simState={film:{team:"",shooter:"",zone:"",regime:"Misallocation",game:"",flag:"",sort:"gap",shot:null},
+const simState={film:{team:"",shooter:"",zone:"",regime:"Misallocation",game:"",flag:"",sort:"prob",shot:null},
   wif:{P_MIS:null,P_CLOSE:null}, prm:null, base:null, sandbox:{shot:null,moves:new Map()}};
 
 function initSim(){
@@ -2759,6 +2859,224 @@ function rosterTable(ps){
   head(); rows();
   return el("div",{class:"table-wrap"},table);
 }
+
+/* ------------------------------------------------------------ slides */
+// The presentation. Content lives in slides.js; every number is filled from
+// data.js here, so nothing on a slide is typed in by hand.
+const SCFG   = window.APP_SLIDES || {slides:[],REQS:[]};
+const SLIDES = SCFG.slides || [];
+const seenSlides = new Set();
+
+const SV = (function slideVals(){
+  const V={}, M=D.meta, f2=x=>(+x).toFixed(2), f1=x=>(+x).toFixed(1);
+  V.course=M.course; V.league=M.league; V.season=M.season; V.group=M.group;
+  V.authors=(M.authors||[]).join(" & ");
+  V.games=M.tracking_games; V.n_teams=D.teams.length;
+  V.season_cov=M.season_games_covered+" of "+M.season_games_total;
+  const Sh=D.sim&&D.sim.shots;
+  if(Sh&&Sh.loss){
+    const L=Sh.loss, n=L.length, tg=new Set(); let z=0,s=0;
+    for(let i=0;i<n;i++){ if(L[i]>0) s+=L[i]; else z++; tg.add(Sh.game[i]+"|"+Sh.team[i]); }
+    V.shots=n.toLocaleString(); V.zero_n=z.toLocaleString(); V.pos_n=(n-z).toLocaleString();
+    V.zero_pct=pc(z/n); V.total_loss=f1(s); V.mean_loss=(s/n).toFixed(3);
+    V.mean_pos=(n>z?s/(n-z):0).toFixed(3); V.team_games=tg.size; V.ten_rate=f2(s/tg.size);
+    // the example possession named in slides.js
+    const i=Sh.id.indexOf(SCFG.example_shot), N=D.sim.names||{};
+    if(i>=0){
+      const g=(D.sim.games||[]).find(x=>String(x.id)===String(Sh.game[i]));
+      const c=Math.max(0,Sh.clock[i]||0);
+      Object.assign(V,{ex_id:Sh.id[i], ex_shooter:N[Sh.pid[i]]||"Shooter", ex_zone:Sh.zone[i],
+        ex_creation:Sh.creation[i], ex_made:Sh.outcome[i]?"Made":"Missed",
+        ex_v:f2(Sh.v_oos[i]), ex_alt:N[Sh.best_pid&&Sh.best_pid[i]]||"a teammate",
+        ex_alt_zone:(Sh.best_zone&&Sh.best_zone[i])||"–", ex_best:f2(Sh.best_c[i]),
+        ex_gap:f2(Sh.best_c[i]-Sh.v_oos[i]), ex_p:Sh.p_better[i]>=0.999?">99.9%":pc(Sh.p_better[i]),
+        ex_period:Sh.period[i], ex_clock:Math.floor(c/60)+":"+String(Math.floor(c%60)).padStart(2,"0"),
+        ex_shotclock:Sh.shot_clock[i]==null?"–":Math.round(Sh.shot_clock[i]),
+        ex_game:Sh.team_name[i]+" vs "+Sh.opp_name[i]+(g&&g.date?" · "+g.date:"")});
+    }
+  }
+  if(D.sim&&D.sim.consts&&D.sim.consts.pass_speed!=null) V.pass_speed=f1(D.sim.consts.pass_speed);
+  if(D.league) V.loss_pg=f2(D.league.loss_pg_mean);
+  const tt=D.teams.filter(t=>t.loss_pg!=null).sort((a,b)=>b.loss_pg-a.loss_pg);
+  if(tt.length){ V.top_team=tt[0].name; V.top_loss=f2(tt[0].loss_pg);
+    V.low_team=tt[tt.length-1].name; V.low_loss=f2(tt[tt.length-1].loss_pg); }
+  if(D.model){
+    const Mo=D.model, lab=k=>Mo.labels[k]||k, best=a=>[...a].filter(m=>m.model!=="pred_naive").sort((x,y)=>x.MAE-y.MAE)[0];
+    V.best_shot=lab(best(Mo.shot).model).toLowerCase(); V.best_team=lab(best(Mo.team).model).toLowerCase();
+    V.r2=(+Mo.r2).toFixed(3);
+  }
+  const sc=D.impact&&D.impact.scen;
+  if(sc){ const by=k=>sc.find(r=>r.scenario===k)||{};
+    const c=by("Central"), lo=by("Low plausible"), hi=by("High plausible");
+    if(c.season_points!=null){ V.season_pts=Math.round(c.season_points); V.season_wins=f1(c.season_wins);
+      V.rec_wins=f1(c.recoverable_wins); }
+    if(lo.season_points!=null&&hi.season_points!=null)
+      V.range_pts=Math.round(lo.season_points)+"–"+Math.round(hi.season_points);
+  }
+  return V;
+})();
+
+// {{stat:<stage>:<tile>}} reads a big-number tile from a How it works stage
+function statTok(key){
+  const [,n,k]=key.split(":");
+  const st=STAGES.find(s=>String(s.n)===n); if(!st) return null;
+  for(const p of st.panels||[]) if(p.type==="stat"){ const it=p.items.find(x=>x.k===k); if(it) return it.v; }
+  return null;
+}
+const fillTok=t=>String(t==null?"":t).replace(/\{\{([^}]+)\}\}/g,(m,k)=>{
+  k=k.trim(); const v=k.startsWith("stat:")?statTok(k):SV[k]; return v==null?"–":String(v);});
+
+function slidePanel(n,title){
+  const st=STAGES.find(s=>String(s.n)===String(n));
+  const p=st&&(st.panels||[]).find(x=>title==null?x.type==="stat":x.title===title);
+  return p?renderPanel(p):el("p",{class:"note",text:"(Panel “"+(title||"stat")+"” from stage "+n+" is not in this data.js.)"});
+}
+function slideStats(items){
+  return el("div",{class:"tiles"},items.map(([k,v,n])=>tile(fillTok(k),fillTok(v),fillTok(n||""))));
+}
+function vizExample(){
+  if(!SV.ex_id) return el("p",{class:"note",text:"Example shot not found; check example_shot in slides.js."});
+  return el("div",{class:"ex-grid"},
+    el("div",{class:"ex-card"},el("div",{class:"k",text:"Shot taken · "+SV.ex_made}),
+      el("div",{class:"who",text:SV.ex_shooter}),el("div",{class:"what",text:SV.ex_zone+" · "+SV.ex_creation}),
+      el("div",{class:"xp",html:SV.ex_v+"<small>expected pts</small>"})),
+    el("div",{class:"ex-mid"},el("small",{text:"value left"}),el("div",{class:"gap",text:"+"+SV.ex_gap}),
+      el("small",{text:SV.ex_p+" chance a better option existed"})),
+    el("div",{class:"ex-card alt"},el("div",{class:"k",text:"Best available option"}),
+      el("div",{class:"who",text:SV.ex_alt}),el("div",{class:"what",text:SV.ex_alt_zone}),
+      el("div",{class:"xp",html:SV.ex_best+"<small>expected pts</small>"})));
+}
+function vizTeams(){
+  const tt=D.teams.filter(t=>t.loss_pg!=null).sort((a,b)=>b.loss_pg-a.loss_pg);
+  const mx=Math.max(...tt.map(t=>t.hi_pg||t.loss_pg));
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Allocation loss per team-game, season-scaled"})),
+    el("div",{class:"card-body"},el("div",{class:"bars fixed",style:"--lw:170px;--vw:120px"},tt.map(t=>{
+      const row=el("div",{class:"bar-row",style:"cursor:pointer"},el("div",{class:"bar-label",text:t.name}),
+        el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*t.loss_pg/mx).toFixed(1)+"%"})),
+        el("div",{class:"bar-val",html:"<b>"+n2(t.loss_pg)+"</b>"+(t.lo_pg!=null?" · "+n2(t.lo_pg)+"–"+n2(t.hi_pg):"")}));
+      row.onclick=()=>go("team",t.id);
+      row.onmousemove=e=>showTip(e,"<b>"+t.name+"</b><br>"+n2(t.loss_pg)+" pts per game"+
+        (t.lo_pg!=null?"<br>interval "+n2(t.lo_pg)+"–"+n2(t.hi_pg):"")+"<br>"+(t.tracked_games||0)+" tracked game(s) · click to open");
+      row.onmouseleave=hideTip; return row;}))));
+}
+function vizTrainTest(){
+  const Mo=D.model; if(!Mo) return null;
+  const tr=Mo.train?Object.fromEntries(Mo.train.map(r=>[r.model,r])):{};
+  const tm=Object.fromEntries(Mo.team.map(r=>[r.model,r]));
+  if(!Mo.train&&tr.pred_lm==null) tr.pred_lm={R_squared:Mo.r2};
+  const rows=[...Mo.shot].sort((a,b)=>a.MAE-b.MAE).map(r=>({
+    model:Mo.labels[r.model]||r.model, tr_mae:(tr[r.model]||{}).MAE, te_mae:r.MAE,
+    tr_r2:(tr[r.model]||{}).R_squared, te_r2:r.R_squared, tg_mae:(tm[r.model]||{}).MAE}));
+  const p={type:"table",title:"Training vs test (leave-one-game-out), shot level",
+    caption:Mo.train?"Training = fit and scored on all "+Mo.n_games+" games. Test = each game predicted by a model that never saw it. Lower MAE and higher R² are better; the gap between the two shows overfitting.":
+      "Test = each game predicted by a model that never saw it. Training columns fill in after export_bundle.R is re-run.",
+    cols:[{k:"model",label:"Model",align:"left"},{k:"tr_mae",label:"Train MAE",fmt:"3"},{k:"te_mae",label:"Test MAE",fmt:"3",em:true},
+          {k:"tr_r2",label:"Train R²",fmt:"3"},{k:"te_r2",label:"Test R²",fmt:"3",em:true},
+          {k:"tg_mae",label:"Team-game test MAE",fmt:"3"}],rows};
+  return renderPanel(p);
+}
+function vizImpact(){
+  const sc=D.impact&&D.impact.scen; if(!sc) return null;
+  return renderPanel({type:"table",title:"Season value of allocation loss, per team",
+    caption:"Five scenarios from the impact analysis. Recoverable wins are the share a realistic reallocation could win back.",
+    cols:[{k:"scenario",label:"Scenario",align:"left"},{k:"basis",label:"Basis",align:"left"},
+          {k:"season_points",label:"Pts / season",fmt:"1",em:true},
+          {k:"season_wins",label:"Wins",fmt:"2"},{k:"recoverable_wins",label:"Recoverable",fmt:"2"}],rows:sc});
+}
+function vizTool(){
+  const items=[["Film room","Every flagged shot on the court, with the options and the gap.","sim/film"],
+    ["What-if","Change an assumption, watch the league result move.","sim/whatif"],
+    ["Impact","Reallocate a team's shots and see the wins.","impact"],
+    ["Compare","Teams or players side by side.","compare/teams"]];
+  return el("div",{class:"tool-grid"},items.map(([b,t,r])=>{
+    const c=el("button",{class:"tool-card",type:"button"},el("b",{text:b}),el("span",{text:t}));
+    c.onclick=()=>{location.hash="#/"+r;}; return c;}));
+}
+function slideViz(v){
+  if(v==null) return null;
+  if(Array.isArray(v)) return v.map(slideViz);
+  if(typeof v==="string") return ({example:vizExample,teams:vizTeams,traintest:vizTrainTest,
+    impact:vizImpact,tool:vizTool}[v]||(()=>el("p",{class:"note",text:"Unknown visual: "+v})))();
+  if(v.panel) return slidePanel(v.panel[0],v.panel[1]);
+  if(v.stats) return slideStats(v.stats);
+  if(v.img)   return el("img",{src:v.img,alt:fillTok(v.alt||""),style:"max-width:100%;border-radius:8px"});
+  return null;
+}
+
+// sidebar: slides in order, appendix grouped, then the requirement checklist
+const slideRail=$("#slide-rail");
+SLIDES.forEach((sl,i)=>{
+  if(sl.appendix&&!(SLIDES[i-1]||{}).appendix) slideRail.append(el("div",{class:"rail-group",text:"Appendix"}));
+  const b=el("button",{class:"rail-btn",type:"button"},
+    el("span",{class:"rb-n",text:sl.appendix?"A"+(i+1-SLIDES.findIndex(x=>x.appendix)):String(i+1)}),
+    el("span",{class:"rb-title",text:fillTok(sl.title)}));
+  b.title=fillTok(sl.title); b.dataset.n=i+1; b.onclick=()=>go("slides",i+1); slideRail.append(b);
+});
+function drawReqs(){
+  const box=$("#slide-reqs"); box.innerHTML="";
+  const n=(SCFG.REQS||[]).filter(r=>[...seenSlides].some(i=>(SLIDES[i-1].req||[]).includes(r.k))).length;
+  box.append(el("h4",{text:"Requirements covered · "+n+" of "+(SCFG.REQS||[]).length}));
+  const grid=el("div",{class:"reqs-grid"}); box.append(grid);
+  (SCFG.REQS||[]).forEach(r=>{
+    const idx=SLIDES.findIndex(s=>(s.req||[]).includes(r.k));
+    const done=[...seenSlides].some(n=>(SLIDES[n-1].req||[]).includes(r.k));
+    const b=el("button",{class:"req-item"+(done?" done":""),type:"button",
+      title:(/^\d/.test(r.k)?r.k+" ":"")+r.label+(idx<0?" (no slide carries this tag yet)":" — click for the first slide covering it")},
+      el("span",{class:"ck",text:done?"✓":"○"}),el("span",{text:(/^\d/.test(r.k)?r.k+" ":"")+(r.short||r.label)}));
+    if(idx>=0) b.onclick=()=>go("slides",idx+1);
+    grid.append(b);
+  });
+}
+function buildSlide(i,opts){
+  const sl=SLIDES[i-1], isTitle=sl.kind==="title";
+  const reqLab=k=>((SCFG.REQS||[]).find(r=>r.k===k)||{label:k}).label;
+  const box=el("article",{class:"slide"+(isTitle?" title-slide":"")});
+  box.append(el("div",{class:"slide-top"},
+    el("div",{},(sl.req||[]).map(k=>el("span",{class:"req-tag",title:reqLab(k),text:k.match(/^\d/)?"Req "+k:reqLab(k)})),
+      sl.kicker?el("span",{class:"slide-kicker",text:fillTok(sl.kicker)}):null),
+    el("span",{class:"slide-count",text:i+" / "+SLIDES.length})));
+  box.append(el("h1",{text:fillTok(sl.title)}));
+  if(sl.lines&&sl.lines.length) box.append(el("ul",{class:"slide-lines"},sl.lines.map(t=>el("li",{text:fillTok(t)}))));
+  const viz=slideViz(sl.viz);
+  if(viz) box.append(el("div",{class:"slide-viz"},viz));
+  if(sl.go&&sl.go.length) box.append(el("div",{class:"slide-go"},el("span",{class:"go-lab",text:"Show in the app"}),
+    sl.go.map(([lab,r])=>{const b=el("button",{class:"go-btn",type:"button",text:fillTok(lab)+" →"});
+      b.onclick=()=>{location.hash="#/"+fillTok(r);}; return b;})));
+  const frag=[box];
+  if(sl.notes&&!(opts&&opts.print)) frag.push(el("div",{class:"slide-notes"},el("b",{text:"Notes"}),fillTok(sl.notes)));
+  return frag;
+}
+function renderSlide(i){
+  seenSlides.add(i);
+  slideRail.querySelectorAll(".rail-btn").forEach(b=>{
+    if(b.dataset.n===String(i)) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");});
+  const cur=slideRail.querySelector('[aria-current="step"]'); if(cur&&cur.scrollIntoView) cur.scrollIntoView({block:"nearest"});
+  drawReqs();
+  const body=$("#slide-body"); body.innerHTML="";
+  body.append(...buildSlide(i));
+  const prev=el("button",{class:"btn-ghost",type:"button",text:"← Previous"}),
+        next=el("button",{class:"btn-ghost",type:"button",text:"Next →"});
+  prev.disabled=i<=1; next.disabled=i>=SLIDES.length;
+  prev.onclick=()=>go("slides",i-1); next.onclick=()=>go("slides",i+1);
+  body.append(el("div",{class:"slide-ctl"},prev,el("span",{class:"hint",text:"← → or Page Up / Down to move between slides"}),next));
+}
+// arrow keys and a presentation clicker (Page Up/Down) move between slides,
+// but only on the Slides tab and never while typing in a control
+addEventListener("keydown",e=>{
+  if(state.view!=="slides"||e.altKey||e.ctrlKey||e.metaKey) return;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test((e.target||{}).tagName||"")) return;
+  const k=e.key;
+  if(k==="ArrowRight"||k==="ArrowDown"||k==="PageDown"){ if(state.slide<SLIDES.length){e.preventDefault();go("slides",state.slide+1);} }
+  else if(k==="ArrowLeft"||k==="ArrowUp"||k==="PageUp"){ if(state.slide>1){e.preventDefault();go("slides",state.slide-1);} }
+});
+// print every slide, one per page (Save as PDF from the print dialog)
+$("#slide-print").onclick=()=>{
+  const body=$("#slide-body"); body.innerHTML="";
+  SLIDES.forEach((s,j)=>body.append(...buildSlide(j+1,{print:true})));
+  const done=()=>{removeEventListener("afterprint",done); renderSlide(state.slide);};
+  addEventListener("afterprint",done);
+  setTimeout(()=>print(),60);
+};
 
 /* ------------------------------------------------------------ boot */
 if(location.hash) route(); else { $("#app").hidden=true; $("#splash").hidden=false; }
