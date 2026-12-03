@@ -2,6 +2,8 @@
 
 Final Project Analysis: Shot Misallocation In Liga Endesa ACB 
 
+**Project Link:** https://szfoster.github.io/SAL_608_Final_Project/
+
 **Question:** What makes one shot better than another?
 
 **Prompt:** Use tracking and contextual data to explore how player positioning, defensive pressure, movement, spacing and game context influence shot selection and shot quality.
