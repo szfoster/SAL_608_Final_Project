@@ -430,6 +430,47 @@ tbody td{border-bottom:1px solid var(--line)}
 .no-shots .ns-game{font-size:14px;color:var(--ink);background:var(--surface);border-radius:8px;padding:4px 12px}
 .no-shots .ns-foot{font-size:13px;color:var(--muted);background:var(--surface);border-radius:8px;padding:4px 12px}
 .zone-tbl{width:100%}
+/* compare + team pages: consistent gaps between boxes */
+#cmp-body > * + *, #team-body > * + *{margin-top:18px}
+#cmp-body .grid-2, #team-body .grid-2{gap:18px;margin-bottom:0}
+#cmp-body .card, #team-body .card{border:1px solid var(--line)}
+.tape{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.tape-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.tape-k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:8px}
+.tape-row{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:8px;align-items:center;padding:5px 8px;border-radius:8px;margin:0 -8px}
+.tape-row.lead{background:var(--accent-soft)}
+.tape-n{display:inline-flex;align-items:center;gap:7px;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tape-v{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.tape-row.lead .tape-v{color:var(--accent)}
+.tape-w{color:var(--accent);font-size:11px}
+.tape-note{font-size:11.5px;color:var(--muted);margin-top:6px}
+.hex-grid{display:grid;gap:18px}
+@media (max-width:860px){.hex-grid,.worst-grid{grid-template-columns:minmax(0,1fr) !important}}
+.hex-col{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--surface)}
+.hex-sub{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:12.5px;color:var(--muted);margin-top:8px}
+.hex-sub b{color:var(--ink);font-size:15px}
+.no-shots.small .ns-title{font-size:20px;padding:6px 14px}
+.no-shots.small .ns-body{font-size:13px}
+.swap-list{display:flex;flex-direction:column;gap:10px}
+.swap-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 150px;gap:14px;align-items:center;
+  padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+@media (max-width:760px){.swap-row{grid-template-columns:minmax(0,1fr)}}
+.swap-txt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px}
+.swap-bar{position:relative;height:22px;background:var(--surface-2);border-radius:6px}
+.swap-mid{position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:var(--muted)}
+.swap-v{text-align:right;font-size:13px;color:var(--muted)} .swap-v b{color:var(--ink);font-size:16px}
+.worst-grid{display:grid;gap:18px}
+.worst-col{display:flex;flex-direction:column;gap:10px}
+.worst-card{font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--bad);
+  border-radius:10px;background:var(--surface);padding:11px 13px;color:var(--ink);display:flex;flex-direction:column;gap:3px}
+.worst-card:hover{background:var(--accent-soft);border-color:var(--accent-line);border-left-color:var(--bad)}
+.w-top{display:flex;justify-content:space-between;align-items:baseline}
+.w-gap{font-weight:700;color:var(--bad);font-size:16px}
+.w-res{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.w-who{font-weight:600;font-size:14px}
+.w-alt{font-size:13px}
+.w-meta{font-size:12px;color:var(--muted)}
+.w-go{font-size:12px;color:var(--accent);font-weight:600;margin-top:4px}
 .zone-tbl th,.zone-tbl td{padding:7px 6px;font-size:13px}
 .zone-tbl .pill{display:inline-block;min-width:46px;text-align:center}
 button.linkish{font:inherit;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:left;font-weight:550}
@@ -1188,8 +1229,167 @@ function renderCmpBody(){
   const sel=(cmp.mode==="teams"?cmp.teams:cmp.players).map((v,i)=>v?{i,v}:null).filter(Boolean);
   if(!sel.length){ body.append(el("div",{class:"empty"},el("h3",{text:"Nothing selected"}),
     el("p",{text:"Pick up to three "+cmp.mode+" above."}))); return; }
-  if(cmp.mode==="teams") cmpTeams(body,sel.map(s=>({...SER[s.i],slot:s.i,t:teamsBy[s.v]})));
-  else cmpPlayers(body,sel.map(s=>({...SER[s.i],slot:s.i,p:playersBy[s.v]})));
+  if(cmp.mode==="teams"){ const T=sel.map(s=>({...SER[s.i],slot:s.i,t:teamsBy[s.v]})); cmpTeamLayer(body,T); cmpTeams(body,T); }
+  else { const P=sel.map(s=>({...SER[s.i],slot:s.i,p:playersBy[s.v]})); cmpPlayerLayer(body,P); cmpPlayers(body,P); }
+}
+/* --------------------------------------------------- compare: the engaging layer */
+// Items are compare slots: {c, shape, slot, t} for teams or {c, shape, slot, p} for players.
+const cmpName=c=>c.t?c.t.name:c.p.name;
+const cmpTeamId=c=>c.t?c.t.id:c.p.team_id;
+const cmpZS=c=>zoneStatsFor(c.t?(roster[c.t.id]||[]):[c.p]);
+const cmpHd=c=>el("span",{class:"hd",style:"display:inline-flex;align-items:center;gap:7px;font-weight:600"},swatch(c.shape,c.c),cmpName(c));
+
+// 2. tale of the tape: one card per measure, the leader marked
+function tapeCard(items,metrics){
+  return el("div",{class:"tape"},metrics.map(m=>{
+    const vals=items.map(c=>m.get(c)), nums=vals.filter(v=>v!=null&&isFinite(v));
+    const lead=m.best&&nums.length>1?(m.best==="min"?Math.min(...nums):Math.max(...nums)):null;
+    return el("div",{class:"tape-card"},
+      el("div",{class:"tape-k",text:m.label,title:m.title||""}),
+      items.map((c,j)=>{ const v=vals[j], win=lead!=null&&v===lead&&nums.filter(x=>x===lead).length===1;
+        return el("div",{class:"tape-row"+(win?" lead":"")},
+          el("span",{class:"tape-n"},swatch(c.shape,c.c),cmpName(c)),
+          el("span",{class:"tape-v num",text:v==null||!isFinite(v)?"–":m.fmt(v)}),
+          el("span",{class:"tape-w",text:win?"▲":""})); }),
+      m.note?el("div",{class:"tape-note",text:m.note}):null);
+  }));
+}
+
+// 1. hexagon charts side by side, one scale
+function hexCompareCard(items){
+  const cols=items.map(c=>{ const zs=cmpZS(c), hc=hexCourt({teamId:cmpTeamId(c),pid:c.p?c.p.pid:null,zs,small:true});
+    return el("div",{class:"hex-col"},
+      el("div",{style:"display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px"},cmpHd(c),
+        el("span",{style:"font-size:12px;color:var(--muted)",text:hc.nT?hc.nT+" tracked shots":""})),
+      hc.box,
+      el("div",{class:"hex-sub"},
+        el("span",{html:"<b>"+(zs.ppa!=null?n2(zs.ppa):"–")+"</b> pts / att"}),
+        el("span",{text:"league on same shots "+n2(zs.lg)}),
+        (()=>{const d=zs.ppa!=null?zs.ppa-zs.lg:null; return d==null?null:el("span",{class:"pill",style:"background:"+effCol(d)+";color:"+effInk(d),text:(d>=0?"+":"")+d.toFixed(2)});})()));
+  });
+  return card("Where they shoot, and how well",
+    el("p",{class:"panel-cap",text:"Same hot/cold scale for every chart. Hexagon size: tracked shots from that spot. Colour: the zone's points per attempt over the season against the league. Click a hexagon to watch the play."}),
+    el("div",{class:"hex-grid",style:"grid-template-columns:repeat("+items.length+",minmax(0,1fr))"},cols),
+    hexLegend());
+}
+
+// 3. league percentile bars
+function pctOf(pool,v,higherIsBetter){
+  const xs=pool.filter(x=>x!=null&&isFinite(x)); if(v==null||!xs.length) return null;
+  const below=xs.filter(x=>higherIsBetter?x<v:x>v).length, eq=xs.filter(x=>x===v).length;
+  return 100*(below+0.5*eq)/xs.length;
+}
+function percentileCard(items,metrics,poolLabel){
+  const W=1000,L=230,R=40,RH=36,T=22,H=T+metrics.length*RH+28, X=v=>L+(W-L-R)*v/100;
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,class:"chart",role:"img","aria-label":"League percentiles"});
+  [0,25,50,75,100].forEach(v=>svg.append(S("line",{x1:X(v),x2:X(v),y1:T-8,y2:H-22,stroke:v===50?"var(--muted)":"var(--line)","stroke-dasharray":v===50?"4 3":null}),
+    S("text",{x:X(v),y:H-6,"text-anchor":"middle","font-size":11,fill:"var(--muted)",text:v===50?"median":v+"th"})));
+  metrics.forEach((m,i)=>{ const y=T+i*RH+RH/2;
+    svg.append(S("rect",{x:X(0),y:y-4,width:X(100)-X(0),height:8,rx:4,fill:"var(--surface-2)"}),
+      S("text",{x:L-12,y:y+4,"text-anchor":"end","font-size":12.5,fill:"var(--ink)",text:m.label}));
+    items.forEach(c=>{ const v=m.get(c), pv=pctOf(m.pool,v,m.dir!=="low"); if(pv==null) return;
+      const mk=mark(c.shape,X(pv),y,7,c.c,{"stroke-width":2});
+      tipOn(mk,"<b>"+cmpName(c)+"</b><br>"+m.label+": "+m.fmt(v)+"<br>"+Math.round(pv)+"th percentile"+(m.dir==="low"?" (lower is better)":m.dir==="none"?" (higher = more)":""));
+      svg.append(mk); });
+  });
+  return card("Where they rank in the league",
+    el("p",{class:"panel-cap",text:"Percentile against "+poolLabel+". Right = better"+" (for usage and shot mix, right simply means more). Hover a mark for the value."}),
+    legend(items.map(c=>({shape:c.shape,c:c.c,label:cmpName(c)}))), svg);
+}
+
+// 4. the swap: each one's own zone efficiency, on the other's shot mix
+function swapCard(items){
+  if(items.length<2) return null;
+  const LP=D.league.zone_price||{}, zsBy=items.map(cmpZS);
+  const rate=(i,j)=>{ const a=zsBy[i], b=zsBy[j];   // pts per shot change if i took j's mix
+    return ZONES.reduce((s,z)=>{ const v=a.z[z.key].value!=null?a.z[z.key].value:LP[z.key]; return s+v*(b.z[z.key].share-a.z[z.key].share); },0); };
+  const rows=[];
+  items.forEach((a,i)=>items.forEach((b,j)=>{ if(i===j) return;
+    const d=rate(i,j);
+    const perGame=a.t?d*zsBy[i].tot/Math.max(1,a.t.games):null;
+    rows.push({a,b,d,perGame}); }));
+  const mx=Math.max(...rows.map(r=>Math.abs(r.perGame!=null?r.perGame:r.d*100)),0.01);
+  return card("The swap: what if they traded shot diets?",
+    el("p",{class:"panel-cap",text:items[0].t?"Each team keeps its own shooters' efficiency in every zone, but takes the other team's mix of shots. Points per game, at its own season volume.":
+      "Each player keeps his own efficiency in every zone (league rate where he has no attempts), but takes the other player's mix of shots. Points per 100 shots."}),
+    el("div",{class:"swap-list"},rows.map(r=>{ const v=r.perGame!=null?r.perGame:r.d*100, pos=v>=0;
+      return el("div",{class:"swap-row"},
+        el("div",{class:"swap-txt"},cmpHd(r.a),el("span",{style:"color:var(--muted)",text:"with the shot mix of"}),cmpHd(r.b)),
+        el("div",{class:"swap-bar"},el("div",{class:"swap-mid"}),
+          el("div",{style:"position:absolute;top:3px;bottom:3px;border-radius:4px;background:"+(pos?"var(--hot)":"var(--cold)")+";"+
+            (pos?"left:50%;width:":"right:50%;width:")+(50*Math.abs(v)/mx).toFixed(1)+"%"})),
+        el("div",{class:"swap-v num",html:"<b>"+(pos?"+":"")+v.toFixed(2)+"</b> "+(r.perGame!=null?"pts / game":"pts / 100 shots")}));
+    })),
+    el("p",{class:"note",style:"margin:10px 0 0",text:"A shot-mix effect only: it assumes each shooter keeps his zone efficiency at the new volume, and it ignores who would take the extra shots. Use it as a direction, not a forecast."}));
+}
+
+// 5. the possessions that cost the most, straight to film
+function worstCard(items){
+  const Sh=D.sim&&D.sim.shots, N=(D.sim&&D.sim.names)||{}; if(!Sh) return null;
+  const cols=items.map(c=>{
+    const ix=[]; for(let i=0;i<Sh.id.length;i++){
+      if(Sh.team[i]!==cmpTeamId(c)||(c.p&&String(Sh.pid[i])!==String(c.p.pid))) continue;
+      if((Sh.loss[i]||0)>0) ix.push(i); }
+    ix.sort((a,b)=>Sh.loss[b]-Sh.loss[a]);
+    const top=ix.slice(0,3);
+    return el("div",{class:"worst-col"},el("div",{style:"margin-bottom:8px"},cmpHd(c)),
+      top.length?top.map(i=>{ const g=(D.sim.games||[]).find(x=>String(x.id)===String(Sh.game[i])), cl=Math.max(0,Sh.clock[i]||0);
+        const b=el("button",{type:"button",class:"worst-card"},
+          el("div",{class:"w-top"},el("span",{class:"w-gap num",text:"+"+Sh.loss[i].toFixed(2)+" pts"}),
+            el("span",{class:"w-res",text:Sh.outcome[i]?"made":"missed"})),
+          el("div",{class:"w-who",text:(N[Sh.pid[i]]||"Shooter")+" · "+Sh.zone[i]}),
+          el("div",{class:"w-alt",text:"Better: "+(N[Sh.best_pid&&Sh.best_pid[i]]||"a teammate")+(Sh.best_zone&&Sh.best_zone[i]?" ("+Sh.best_zone[i]+")":"")}),
+          el("div",{class:"w-meta",text:"Q"+Sh.period[i]+" "+Math.floor(cl/60)+":"+String(Math.floor(cl%60)).padStart(2,"0")+(g?" · vs "+(Sh.opp_name[i]||"")+(g.date?" · "+g.date:""):"")}),
+          el("div",{class:"w-go",text:"Watch in the film room →"}));
+        b.onclick=()=>{location.hash="#/sim/film/"+Sh.id[i];}; return b; })
+      :el("div",{class:"note-box",style:"margin:0",text:"No tracked shots with lost value"+(c.p?" for "+c.p.name+".":" for "+c.t.name+".")}));
+  });
+  return card("The possessions that cost the most",
+    el("p",{class:"panel-cap",text:"From the tracked games: the three shots with the most value left on the floor. Click one to watch it."}),
+    el("div",{class:"worst-grid",style:"grid-template-columns:repeat("+items.length+",minmax(0,1fr))"},cols));
+}
+
+// the measures for each mode
+function cmpTeamLayer(body,T){
+  const winp=t=>t.w!=null&&t.l!=null&&(t.w+t.l)?t.w/(t.w+t.l):null;
+  const ppa=c=>cmpZS(c).ppa;
+  body.append(tapeCard(T,[
+    {label:"Allocation loss / game",get:c=>c.t.loss_pg,fmt:n2,best:"min",note:"lower is better"},
+    {label:"Points per attempt",get:ppa,fmt:n2,best:"max",note:"season shot quality"},
+    {label:"Win %",get:c=>winp(c.t),fmt:v=>pc(v),best:"max",note:"regular season"},
+    {label:"Misallocations / game",get:c=>c.t.trk?c.t.trk.flagged/c.t.trk.games:null,fmt:n1,best:"min",note:"tracked games only"}]));
+  body.append(hexCompareCard(T));
+  const all=D.teams.map(t=>({t}));
+  const three=t=>(t.zone_share.C3||0)+(t.zone_share.AB3||0);
+  body.append(percentileCard(T,[
+    {label:"Allocation loss (lower better)",get:c=>c.t.loss_pg,fmt:n2,dir:"low",pool:D.teams.map(t=>t.loss_pg)},
+    {label:"Points per attempt",get:ppa,fmt:n2,pool:all.map(ppa)},
+    {label:"Win %",get:c=>winp(c.t),fmt:v=>pc(v),pool:D.teams.map(winp)},
+    {label:"Share of shots at the rim",get:c=>c.t.zone_share.RA,fmt:v=>pc(v),dir:"none",pool:D.teams.map(t=>t.zone_share.RA)},
+    {label:"Share of shots from three",get:c=>three(c.t),fmt:v=>pc(v),dir:"none",pool:D.teams.map(three)}],"all "+D.teams.length+" teams"));
+  const sw=swapCard(T); if(sw) body.append(sw);
+  body.append(worstCard(T));
+}
+function cmpPlayerLayer(body,P){
+  const pool=D.players.filter(p=>p.att>=50);
+  const three=p=>{const a=p.att||0; return a?(((p.zones.C3||{}).att||0)+((p.zones.AB3||{}).att||0))/a:null;};
+  const zp=k=>p=>{const q=p.zones[k]; return q&&q.att>0?q.value:null;};
+  body.append(tapeCard(P,[
+    {label:"Points per shot",get:c=>c.p.value_wtd,fmt:n2,best:"max",note:"season, every zone"},
+    {label:"Usage",get:c=>c.p.usage,fmt:n1,best:"max",note:"attempts per 100 possessions"},
+    {label:"Season attempts",get:c=>c.p.att,fmt:v=>Math.round(v).toLocaleString(),best:"max"},
+    {label:"Flagged as the shooter",get:c=>c.p.trk?c.p.trk.flagged:null,fmt:v=>String(Math.round(v)),best:"min",note:"tracked games only"}]));
+  body.append(hexCompareCard(P));
+  body.append(percentileCard(P,[
+    {label:"Points per shot",get:c=>c.p.value_wtd,fmt:n2,pool:pool.map(p=>p.value_wtd)},
+    {label:"Restricted-area value",get:c=>zp("RA")(c.p),fmt:n2,pool:pool.map(zp("RA"))},
+    {label:"Mid-range value",get:c=>zp("Mid")(c.p),fmt:n2,pool:pool.map(zp("Mid"))},
+    {label:"Above-break 3 value",get:c=>zp("AB3")(c.p),fmt:n2,pool:pool.map(zp("AB3"))},
+    {label:"Usage",get:c=>c.p.usage,fmt:n1,dir:"none",pool:pool.map(p=>p.usage)},
+    {label:"Share of shots from three",get:c=>three(c.p),fmt:v=>pc(v),dir:"none",pool:pool.map(three)}],
+    pool.length+" players with 50+ attempts"));
+  const sw=swapCard(P); if(sw) body.append(sw);
+  body.append(worstCard(P));
 }
 function cmpTable(cols,rows){
   const t=el("table",{class:"cmp-table"});
@@ -1226,7 +1426,7 @@ function cmpTeams(body,T){
     {label:"Measured loss / game",get:c=>c.t.trk?c.t.trk.loss/c.t.trk.games:null,fmt:n2,best:"min",
      title:"Summed shot-level loss in the tracked games, per game"});
   const cols=T.map(c=>({...c,name:c.t.name}));
-  body.append(card("Side by side",cmpTable(cols,rows),
+  body.append(card("Every number, side by side",cmpTable(cols,rows),
     el("p",{class:"note",text:"Bold marks the lowest loss in a row. Season figures are estimated from each team's shot mix; tracking figures come from one or two games and move a lot with a single possession."})));
 
   // loss per game with its interval, league mean as a reference
@@ -1285,7 +1485,7 @@ function cmpPlayers(body,P){
     {label:"Times he was the better option",get:c=>c.p.trk?c.p.trk.best:null,fmt:v=>Math.round(v)},
     {label:"Overlooked when better",get:c=>c.p.trk?c.p.trk.overlooked:null,fmt:v=>Math.round(v),
      title:"Times he was the better option on a flagged shot"});
-  body.append(card("Side by side",cmpTable(P.map(c=>({...c,name:c.p.name})),rows),
+  body.append(card("Every number, side by side",cmpTable(P.map(c=>({...c,name:c.p.name})),rows),
     anyTrk?el("p",{class:"note",text:"Tracking counts come from the ten tracked games only; a single-digit count is an anecdote, not a rate."}):null));
 
   const lp=D.league.zone_price;
@@ -2750,120 +2950,124 @@ function renderTeam(id){
   const chart=shotChartCard(t,ps);
   body.append(tbl,chart);
 }
-/* --------------------------------------------------- team & player shot chart */
-// Hexagons: size = how often they shoot from that spot (tracked games),
-// colour = that zone's season efficiency against the league (every game), or
-// value lost on those shots. The zone table beside it carries the numbers.
+/* --------------------------------------------------- hexagon shot charts */
+// Hexagons: size = how often they shoot from that spot (tracked games);
+// colour = that zone's season points per attempt against the league (every game),
+// hot/cold in five fixed steps; dark outline = a misallocated shot came from there.
 const SEASON_ZONE={"Restricted area":"RA","Lane":"Paint","Mid-range":"Mid","Corner 3":"C3","Wing 3":"AB3","Top 3":"AB3"};
-function shotChartCard(t,ps){
-  const F=FIBA, LP=D.league.zone_price||{}, Sh=D.sim&&D.sim.shots, N=(D.sim&&D.sim.names)||{};
-  const st={pid:null};
-  const head=el("h3",{}), courtBox=el("div"), side=el("div"), keyBox=el("div");
-  const seasonZones=()=>{
-    const out={}; let tot=0;
-    ZONES.forEach(z=>{ let a=0,v=0;
-      (st.pid?ps.filter(p=>p.pid===st.pid):ps).forEach(p=>{const c=p.zones[z.key]; if(c&&c.att>0){a+=c.att; v+=c.att*c.value;}});
-      out[z.key]={att:a,value:a?v/a:null}; tot+=a; });
-    ZONES.forEach(z=>{ const q=out[z.key]; q.share=tot?q.att/tot:0; q.diff=q.value!=null&&LP[z.key]!=null?q.value-LP[z.key]:null; });
-    return {z:out,tot};
-  };
-  // hot / cold: blue = colder than the league in that zone, grey = at par, orange = hotter.
-  // Five fixed steps, so the same colour always means the same gap.
-  // stepped on the rounded value, so two chips showing the same number share a colour
-  const effStep=d=>{ if(d==null) return null; d=Math.round(d*100)/100; return d<=-0.06?0:d<=-0.02?1:d<0.02?2:d<0.06?3:4; };
-  const EFF=["var(--cold)","var(--cold-2)","var(--par)","var(--hot-2)","var(--hot)"];
-  const effCol=d=>{const k=effStep(d); return k==null?"var(--line)":EFF[k];};
-  const effInk=d=>{const k=effStep(d); return k===0||k===4?"var(--heat-ink)":"var(--ink)";};
-  const R=1.55, SQ=Math.sqrt(3);   // hex radius in feet, pointy-top
+// stepped on the rounded value, so two chips showing the same number share a colour
+const effStep=d=>{ if(d==null) return null; d=Math.round(d*100)/100; return d<=-0.06?0:d<=-0.02?1:d<0.02?2:d<0.06?3:4; };
+const EFF=["var(--cold)","var(--cold-2)","var(--par)","var(--hot-2)","var(--hot)"];
+const effCol=d=>{const k=effStep(d); return k==null?"var(--line)":EFF[k];};
+const effInk=d=>{const k=effStep(d); return k===0||k===4?"var(--heat-ink)":"var(--ink)";};
+// season zone numbers for a list of players (a roster, or one player)
+function zoneStatsFor(list){
+  const LP=D.league.zone_price||{}, out={}; let tot=0;
+  ZONES.forEach(z=>{ let a=0,v=0;
+    list.forEach(p=>{const c=p.zones[z.key]; if(c&&c.att>0){a+=c.att; v+=c.att*c.value;}});
+    out[z.key]={att:a,value:a?v/a:null}; tot+=a; });
+  ZONES.forEach(z=>{ const q=out[z.key]; q.share=tot?q.att/tot:0; q.diff=q.value!=null&&LP[z.key]!=null?q.value-LP[z.key]:null; });
+  let a=0,v=0; ZONES.forEach(z=>{ if(out[z.key].value!=null){a+=out[z.key].att; v+=out[z.key].att*out[z.key].value;} });
+  return {z:out,tot,ppa:a?v/a:null,lg:ZONES.reduce((s,q)=>s+(LP[q.key]||0)*out[q.key].share,0)};
+}
+// the court: {teamId, pid (optional), zs (zoneStatsFor result), small}
+function hexCourt({teamId,pid,zs,small}){
+  const F=FIBA, Sh=D.sim&&D.sim.shots, t=teamsBy[teamId], p=pid?playersBy[pid]:null;
+  const R=1.55, SQ=Math.sqrt(3);
   const hexPts=(cx,cy,r)=>[...Array(6)].map((_,k)=>{const a=Math.PI/180*(60*k-30);return [cx+r*Math.cos(a),cy+r*Math.sin(a)];});
+  const bins=new Map(); let nT=0; const games=new Set();
+  if(Sh) for(let i=0;i<Sh.id.length;i++){
+    if(Sh.team[i]!==teamId||(pid&&String(Sh.pid[i])!==String(pid))||Sh.sx[i]==null) continue;
+    nT++; games.add(Sh.game[i]);
+    const x=Sh.sy[i], y=Math.max(Sh.sx[i],F.BASE);
+    let q=(SQ/3*x-y/3)/R, r=(2/3*y)/R, s=-q-r, rq=Math.round(q), rr=Math.round(r), rs=Math.round(s);
+    const dq=Math.abs(rq-q), dr=Math.abs(rr-r), ds=Math.abs(rs-s);
+    if(dq>dr&&dq>ds) rq=-rr-rs; else if(dr>ds) rr=-rq-rs;
+    const key=rq+","+rr, b=bins.get(key)||{cx:R*SQ*(rq+rr/2),cy:R*1.5*rr,n:0,loss:0,mis:0,made:0,zones:{},ids:[]};
+    b.n++; b.loss+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") b.mis++; if(Sh.outcome[i]) b.made++;
+    b.zones[Sh.zone[i]]=(b.zones[Sh.zone[i]]||0)+1; b.ids.push(i); bins.set(key,b);
+  }
+  const all=[...bins.values()], maxN=Math.max(1,...all.map(b=>b.n));
+  const {svg,layer}=courtSVG(0);
+  svg.setAttribute("viewBox",`${-F.HW-0.6} ${F.BASE-1.2} ${2*F.HW+1.2} 32`);   // the scoring area only
+  svg.setAttribute("aria-label","Hexagon shot chart for "+(p?p.name:t.name));
+  all.sort((a,b)=>a.n-b.n).forEach(b=>{
+    const zn=Object.entries(b.zones).sort((x,y)=>y[1]-x[1])[0][0], sk=SEASON_ZONE[zn], zq=zs.z[sk]||{};
+    const rr=R*(0.38+0.6*Math.sqrt(b.n/maxN));
+    const hx=S("path",{d:pathD(hexPts(b.cx,b.cy,rr))+" Z",fill:effCol(zq.diff),
+      stroke:b.mis?"var(--ink)":"var(--surface)","stroke-width":b.mis?0.42:0.18,style:"cursor:pointer"});
+    hx.addEventListener("mousemove",e=>showTip(e,"<b>"+b.n+" tracked shot"+(b.n>1?"s":"")+"</b> · "+zn+
+      "<br>"+b.made+" made · "+b.mis+" misallocated · "+b.loss.toFixed(2)+" pts lost"+
+      (zq.value!=null?"<br>Season, "+(ZONES.find(x=>x.key===sk)||{}).label+": "+n2(zq.value)+" pts/att ("+(zq.diff>=0?"+":"")+zq.diff.toFixed(2)+" vs league)":"")+
+      "<br><i>Click to watch "+(b.ids.length>1?"the biggest-loss one":"it")+" in the film room</i>"));
+    hx.addEventListener("mouseleave",hideTip);
+    hx.addEventListener("click",()=>{ hideTip(); const i=b.ids.sort((x,y)=>(Sh.loss[y]||0)-(Sh.loss[x]||0))[0]; location.hash="#/sim/film/"+Sh.id[i]; });
+    layer.append(hx);
+  });
+  const box=el("div",{style:"position:relative"},svg);
+  if(!nT){
+    // no shot locations: say so on the court itself, big, so it can't be missed
+    const tg=[...new Set(Sh?Sh.game.filter((g,i)=>Sh.team[i]===teamId):[])].map(g=>(D.sim.games||[]).find(x=>String(x.id)===String(g))).filter(Boolean);
+    const gl=tg.map(g=>g.label+(g.date?", "+g.date:"")).join("; ");
+    svg.style.opacity=".35";
+    box.append(el("div",{class:"no-shots"+(small?" small":""),role:"status"},
+      el("div",{class:"ns-title",text:"No tracked shots"}),
+      el("div",{class:"ns-body",text:p?(tg.length?p.name+" did not attempt a shot in "+t.name+"’s tracked game"+(tg.length>1?"s":"")+(small?".":":"):t.name+" has no tracked games."):
+        t.name+" has no tracked games, so there are no shot locations to plot."}),
+      p&&tg.length&&!small?el("div",{class:"ns-game",text:gl}):null,
+      small?null:el("div",{class:"ns-foot",text:"The zone table on the right still covers every season game."})));
+  }
+  return {box,nT,games:games.size};
+}
+function hexLegend(){
+  const sw=c=>el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;background:"+c});
+  const sizes=el("span",{style:"display:inline-flex;align-items:flex-end;gap:3px"},[0.45,0.7,1].map(k=>el("span",{style:"display:inline-block;background:var(--muted);opacity:.6;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);width:"+(16*k).toFixed(0)+"px;height:"+(14*k).toFixed(0)+"px"})));
+  return el("div",{style:"display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;font-size:12px;color:var(--muted);margin-top:8px"},
+    el("span",{style:"display:inline-flex;gap:6px;align-items:center"},sizes,"more shots from that spot"),
+    el("span",{style:"display:inline-flex;gap:4px;align-items:center"},"colder",EFF.map(sw),"hotter than league"),
+    el("span",{style:"display:inline-flex;gap:6px;align-items:center"},
+      el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;border:2px solid var(--ink)"}),"a misallocated shot came from here"));
+}
+function zoneTable(zs){
+  const maxSh=Math.max(...ZONES.map(q=>zs.z[q.key].share),0.01);
+  return el("div",{class:"table-wrap"},el("table",{class:"zone-tbl"},
+    el("thead",{},el("tr",{},el("th",{style:"text-align:left",text:"Zone"}),el("th",{style:"text-align:left",text:"Share of shots"}),
+      el("th",{text:"Pts / att"}),el("th",{text:"vs league"}))),
+    el("tbody",{},ZONES.map(q=>{ const c=zs.z[q.key];
+      return el("tr",{},el("td",{style:"text-align:left",text:q.label}),
+        el("td",{style:"text-align:left"},el("div",{style:"display:flex;align-items:center;gap:8px"},
+          el("div",{style:"flex:1;height:8px;border-radius:4px;background:var(--surface-2);min-width:50px"},
+            el("div",{style:"height:100%;border-radius:4px;background:var(--accent);width:"+(100*c.share/maxSh).toFixed(1)+"%"})),
+          el("span",{class:"num",style:"min-width:38px;text-align:right",text:pc(c.share)}))),
+        el("td",{class:"num",text:c.value!=null?n2(c.value):"–"}),
+        el("td",{class:"num"},c.diff==null?"–":el("span",{class:"pill",style:"background:"+effCol(c.diff)+";color:"+effInk(c.diff),
+          text:(c.diff>=0?"+":"")+c.diff.toFixed(2)})));}))));
+}
+// the team page card: roster or one player, chosen from the dropdown or the roster table
+function shotChartCard(t,ps){
+  const Sh=D.sim&&D.sim.shots, st={pid:null};
+  const head=el("h3",{}), courtBox=el("div"), side=el("div"), keyBox=el("div");
   const draw=()=>{
-    const {z,tot}=seasonZones(), p=st.pid?ps.find(x=>x.pid===st.pid):null;
+    const p=st.pid?ps.find(x=>x.pid===st.pid):null, zs=zoneStatsFor(p?[p]:ps);
     head.textContent="Shot chart — "+(p?p.name:t.name);
-    // bin the tracked shots into hexes
-    const bins=new Map(); let nT=0; const games=new Set();
-    if(Sh) for(let i=0;i<Sh.id.length;i++){
-      if(Sh.team[i]!==t.id||(st.pid&&String(Sh.pid[i])!==String(st.pid))||Sh.sx[i]==null) continue;
-      nT++; games.add(Sh.game[i]);
-      const x=Sh.sy[i], y=Math.max(Sh.sx[i],F.BASE);
-      let q=(SQ/3*x-y/3)/R, r=(2/3*y)/R, s=-q-r, rq=Math.round(q), rr=Math.round(r), rs=Math.round(s);
-      const dq=Math.abs(rq-q), dr=Math.abs(rr-r), ds=Math.abs(rs-s);
-      if(dq>dr&&dq>ds) rq=-rr-rs; else if(dr>ds) rr=-rq-rs;
-      const key=rq+","+rr, b=bins.get(key)||{cx:R*SQ*(rq+rr/2),cy:R*1.5*rr,n:0,loss:0,mis:0,made:0,zones:{},ids:[]};
-      b.n++; b.loss+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") b.mis++; if(Sh.outcome[i]) b.made++;
-      b.zones[Sh.zone[i]]=(b.zones[Sh.zone[i]]||0)+1; b.ids.push(i); bins.set(key,b);
-    }
-    const all=[...bins.values()], maxN=Math.max(1,...all.map(b=>b.n));
-    const {svg,layer}=courtSVG(0);
-    const top=F.BASE-1.2, h=32;   // crop to the scoring area: baseline to ~30 ft out
-    svg.setAttribute("viewBox",`${-F.HW-0.6} ${top} ${2*F.HW+1.2} ${h}`);
-    svg.setAttribute("aria-label","Hexagon shot chart for "+(p?p.name:t.name));
-    all.sort((a,b)=>a.n-b.n).forEach(b=>{
-      const zn=Object.entries(b.zones).sort((x,y)=>y[1]-x[1])[0][0], sk=SEASON_ZONE[zn], zq=z[sk]||{};
-      const rr=R*(0.38+0.6*Math.sqrt(b.n/maxN));
-      const hx=S("path",{d:pathD(hexPts(b.cx,b.cy,rr))+" Z",fill:effCol(zq.diff),
-        stroke:b.mis?"var(--ink)":"var(--surface)","stroke-width":b.mis?0.42:0.18,style:"cursor:pointer"});
-      hx.addEventListener("mousemove",e=>showTip(e,"<b>"+b.n+" tracked shot"+(b.n>1?"s":"")+"</b> · "+zn+
-        "<br>"+b.made+" made · "+b.mis+" misallocated · "+b.loss.toFixed(2)+" pts lost"+
-        (zq.value!=null?"<br>Season, "+(ZONES.find(x=>x.key===sk)||{}).label+": "+n2(zq.value)+" pts/att ("+(zq.diff>=0?"+":"")+zq.diff.toFixed(2)+" vs league)":"")+
-        "<br><i>Click to watch "+(b.ids.length>1?"the biggest-loss one":"it")+" in the film room</i>"));
-      hx.addEventListener("mouseleave",hideTip);
-      hx.addEventListener("click",()=>{ hideTip(); const i=b.ids.sort((x,y)=>(Sh.loss[y]||0)-(Sh.loss[x]||0))[0]; location.hash="#/sim/film/"+Sh.id[i]; });
-      layer.append(hx);
-    });
-    courtBox.innerHTML="";
-    courtBox.append(svg);
-    if(!nT){
-      // no shot locations: say so on the court itself, big, so it can't be missed
-      const tg=[...new Set(Sh?Sh.game.filter((g,i)=>Sh.team[i]===t.id):[])].map(g=>(D.sim.games||[]).find(x=>String(x.id)===String(g))).filter(Boolean);
-      const gl=tg.map(g=>g.label+(g.date?", "+g.date:"")).join("; ");
-      courtBox.style.position="relative";
-      svg.style.opacity=".35";
-      courtBox.append(el("div",{class:"no-shots",role:"status"},
-        el("div",{class:"ns-title",text:"No tracked shots"}),
-        el("div",{class:"ns-body",text:p?(tg.length?p.name+" did not attempt a shot in "+t.name+"\u2019s tracked game"+(tg.length>1?"s":"")+":":t.name+" has no tracked games."):
-          t.name+" has no tracked games, so there are no shot locations to plot."}),
-        p&&tg.length?el("div",{class:"ns-game",text:gl}):null,
-        el("div",{class:"ns-foot",text:"The zone table on the right still covers every season game."})));
-    }
-    // key under the court
-    keyBox.innerHTML="";
-    const sw=c=>el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;background:"+c});
-    const sizes=el("span",{style:"display:inline-flex;align-items:flex-end;gap:3px"},[0.45,0.7,1].map(k=>el("span",{style:"display:inline-block;background:var(--muted);opacity:.6;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);width:"+(16*k).toFixed(0)+"px;height:"+(14*k).toFixed(0)+"px"})));
-    keyBox.append(el("div",{style:"display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;font-size:12px;color:var(--muted);margin-top:8px"},
-      el("span",{style:"display:inline-flex;gap:6px;align-items:center"},sizes,"more shots from that spot"),
-      el("span",{style:"display:inline-flex;gap:4px;align-items:center"},"colder",EFF.map(sw),"hotter than league"),
-      el("span",{style:"display:inline-flex;gap:6px;align-items:center"},
-        el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;border:2px solid var(--ink)"}),"a misallocated shot came from here")),
+    const hc=hexCourt({teamId:t.id,pid:st.pid,zs});
+    courtBox.innerHTML=""; courtBox.append(hc.box);
+    keyBox.innerHTML=""; keyBox.append(hexLegend(),
       el("p",{class:"note",style:"text-align:center;margin:6px 0 0",
-        text:nT?"Size: "+nT+" tracked shot"+(nT>1?"s":"")+" from "+games.size+" game"+(games.size>1?"s":"")+". Colour: the zone's points per attempt over every season game, against the league. Click a hexagon to watch the play.":""}));
-    // side: two tiles and the zone table
+        text:hc.nT?"Size: "+hc.nT+" tracked shot"+(hc.nT>1?"s":"")+" from "+hc.games+" game"+(hc.games>1?"s":"")+". Colour: the zone's points per attempt over every season game, against the league. Click a hexagon to watch the play.":""}));
     side.innerHTML="";
-    let a=0,v=0; ZONES.forEach(q=>{if(z[q.key].value!=null){a+=z[q.key].att;v+=z[q.key].att*z[q.key].value;}});
     side.append(el("div",{class:"tiles",style:"grid-template-columns:1fr 1fr;margin-bottom:12px"},
-      tile("Season attempts",tot.toLocaleString(),p?p.type+" · usage "+n1(p.usage):ps.length+" players"),
-      tile("Pts per attempt",a?n2(v/a):"–","league average on the same shots: "+n2(ZONES.reduce((s,q)=>s+(LP[q.key]||0)*z[q.key].share,0)))));
-    const maxSh=Math.max(...ZONES.map(q=>z[q.key].share),0.01);
-    const tb=el("table",{class:"zone-tbl"},
-      el("thead",{},el("tr",{},el("th",{style:"text-align:left",text:"Zone"}),el("th",{style:"text-align:left",text:"Share of shots"}),
-        el("th",{text:"Pts / att"}),el("th",{text:"vs league"}))),
-      el("tbody",{},ZONES.map(q=>{ const c=z[q.key];
-        return el("tr",{},el("td",{style:"text-align:left",text:q.label}),
-          el("td",{style:"text-align:left"},el("div",{style:"display:flex;align-items:center;gap:8px"},
-            el("div",{style:"flex:1;height:8px;border-radius:4px;background:var(--surface-2);min-width:50px"},
-              el("div",{style:"height:100%;border-radius:4px;background:var(--accent);width:"+(100*c.share/maxSh).toFixed(1)+"%"})),
-            el("span",{class:"num",style:"min-width:38px;text-align:right",text:pc(c.share)}))),
-          el("td",{class:"num",text:c.value!=null?n2(c.value):"–"}),
-          el("td",{class:"num"},c.diff==null?"–":el("span",{class:"pill",style:"background:"+effCol(c.diff)+";color:"+effInk(c.diff),
-            text:(c.diff>=0?"+":"")+c.diff.toFixed(2)})));})));
-    side.append(el("div",{class:"table-wrap"},tb),
+      tile("Season attempts",zs.tot.toLocaleString(),p?p.type+" · usage "+n1(p.usage):ps.length+" players"),
+      tile("Pts per attempt",zs.ppa!=null?n2(zs.ppa):"–","league average on the same shots: "+n2(zs.lg))),
+      zoneTable(zs),
       el("p",{class:"note",style:"margin:8px 0 0",text:"Season aggregates, every game. “vs league” is points per attempt above or below the league in that zone, on the same hot/cold scale as the hexagons."}));
   };
-  const sel=el("select",{"aria-label":"Player",style:"font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%"},
+  const sel=el("select",{"aria-label":"Player",class:"ctl",style:"max-width:100%"},
     el("option",{value:"",text:"Whole roster"}), ps.map(p=>{
       const k=Sh?Sh.pid.filter((x,i)=>String(x)===String(p.pid)&&Sh.team[i]===t.id).length:0;
-      return el("option",{value:p.pid,text:p.name+(k?" \u00B7 "+k+" tracked shot"+(k>1?"s":""):" \u00B7 no tracked shots")});}));
+      return el("option",{value:p.pid,text:p.name+(k?" · "+k+" tracked shot"+(k>1?"s":""):" · no tracked shots")});}));
   sel.onchange=()=>{st.pid=sel.value||null; draw();};
-  const card=el("div",{class:"card",id:"shot-chart",style:"margin-top:16px"},
+  const card=el("div",{class:"card",id:"shot-chart"},
     el("div",{class:"card-head"},head),
     el("div",{class:"card-body"},
       el("div",{style:"display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"},sel),
