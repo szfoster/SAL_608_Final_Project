@@ -1323,7 +1323,7 @@ function renderModel(){
           el("div",{class:"what",style:"margin-top:6px;line-height:1.5",text:txt}),
           el("pre",{style:codeCss,text:code})))))));
 
-  body.append(el("div",{class:"tiles"},
+  body.append(el("div",{class:"card",style:"margin-bottom:24px"},
     tile("Shots modelled",M.n_shots.toLocaleString(),M.n_games+" games, left out one at a time"),
     tile("No loss",pc(M.zero_share),"of shots — the best option was taken"),
     tile("Mean loss",M.mean_loss.toFixed(3),"points per shot · max "+M.max_loss.toFixed(3)),
