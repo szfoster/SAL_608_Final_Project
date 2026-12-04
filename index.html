@@ -1382,7 +1382,7 @@ function renderModel(){
     el("p",{class:"note",text:"Clipping linear predictions at zero removes the negative predictions but adds bias when they are summed: shot-level accuracy improves, team totals get worse."})));
 
   // calibration: predicted vs tracked, team-game level
-  const mtWrap=el("div",{style:"margin-top:24px"});
+  const calWrap=el("div",{style:"margin-top:24px"});
   const segC=el("span",{class:"seg",role:"group","aria-label":"Model"},
     ["pred_lm","pred_twopart","pred_rf"].map((k,i)=>el("button",{type:"button","data-k":k,"aria-pressed":String(i===0),text:lab(k)})));
   const drawCal=k=>{calWrap.innerHTML="";
