@@ -105,9 +105,11 @@ window.APP_SLIDES = {
       title: "A shot is worth more than its make probability",
       req: ["4.3"],
       lines: ["Value = field-goal points + free throws from fouls + what offensive rebounds are worth.",
-              "Each player gets a price per zone; contest level adjusts it."],
-      viz: [{panel: ["1", "What a shot is worth, by component"]},
-            {panel: ["3", "Value of the shot taken, by contest level"]}],
+              "Best: the {{sv_best_zone}} at {{sv_best}} points per attempt. Worst: {{sv_worst_zone}} at {{sv_worst}}, where fouls and rebounds make up {{sv_extra_worst}} of its value.",
+              "A tight contest costs {{ct_int_drop}} points per interior attempt and {{ct_jump_drop}} per jump shot, open against blocked."],
+      viz: [{row: ["shotvalue",
+                   {panel: ["1", "What a shot is worth, by component"], hl: {hi: ["total", "good"], lo: ["total", "bad"], shade: ["total"]}}]},
+            {panel: ["3", "Value of the shot taken, by contest level"], hl: {hi: ["int", "good"], lo: ["jump", "bad"], shade: ["int", "jump"]}}],
       go: [["Stage 1 · shot value", "stages/1"], ["Stage 2 · player prices", "stages/2"],
            ["Stage 3 · contest", "stages/3"]],
       notes: "Fouls and rebounds narrow the gap between zones, so raw points per shot overstates the cost of a worse location."
@@ -150,9 +152,12 @@ window.APP_SLIDES = {
       kicker: "Part 3 · Diagnosis",
       title: "Where and when the value is lost",
       req: ["4.3", "4.5"],
-      lines: ["Loss concentrates in specific zones and creation types, not evenly across the floor."],
-      viz: [{panel: ["7", "Where misallocation happens"]},
-            {panel: ["7", "How the shot was created"]}],
+      lines: ["The {{mis_z1}} and {{mis_z2}} carry {{mis_z12_share}} of all lost value; the other {{mis_rest_n}} zones together, {{mis_rest_share}}.",
+              "{{mis_z1_rate}} of {{mis_z1}} shots are misallocations: the shooter had a clearly better option.",
+              "Shots {{cre1}} carry {{cre1_share}} of the loss ({{cre1_rate}} flagged, against {{cs_rate}} for catch-and-shoot)."],
+      viz: [{row: ["heat",
+                   {panel: ["7", "Where misallocation happens"], hl: {hi: ["share", "bad"], shade: ["rate", "share"], tone: "bad"}}]},
+            {panel: ["7", "How the shot was created"], hl: {hi: ["share", "bad"], shade: ["rate", "share"], tone: "bad"}}],
       go: [["Stage 7 · diagnosis", "stages/7"], ["Stage 7C · four tests", "stages/7C"]],
       notes: "Contrast where the most total loss comes from against where the average loss per shot is highest."
     },
@@ -206,7 +211,7 @@ window.APP_SLIDES = {
       req: ["4.5"],
       lines: ["Central estimate: {{season_pts}} points per team per season, about {{season_wins}} wins.",
               "Realistically recoverable: {{rec_wins}} wins; plausible range {{range_pts}} points."],
-      viz: "impact",
+      viz: ["range", "impact"],
       go: [["Impact · optimizer and standings", "impact"]],
       notes: "Translate points into wins with the league's own margin-to-wins line. Present a range, not a point."
     },
@@ -292,9 +297,9 @@ window.APP_SLIDES = {
               ["Test 2", "After a make", "Do players who just scored pass up better teammates more often (hot-hand behavior)?"],
               ["Test 3", "The shot clock", "As the clock runs down, the bar for shooting should fall. Does players' behavior fall with it?"],
               ["Test 4", "Was it visible?", "Was the overlooked teammate behind or beside the shooter? If so, the miss is about sight, not judgment."]]},
-            {panel: ["7C", "Test 3 — the shot clock"]}],
+            "clock"],
       go: [["Stage 7C · all four tests", "stages/7C"]],
-      notes: "Frame it as fairness to the players: before calling a flagged shot a mistake, we checked four reasons it might have been the right call. The shot-clock table shows players shooting more readily late in the clock, roughly in line with what the falling value of continuing would justify."
+      notes: "Frame it as fairness to the players: before calling a flagged shot a mistake, we checked four reasons it might have been the right call. The shot-clock chart is the clearest result. Between 4 and 8 seconds players lower their bar by {{ck_m_shift}} points, close to the rational {{ck_m_rat}}. Under 4 seconds they lower it by {{ck_u_shift}} while the rational shift is {{ck_u_rat}}: late in the clock they shoot far more readily than the value of continuing justifies."
     },
     {
       appendix: true,
@@ -304,7 +309,7 @@ window.APP_SLIDES = {
       req: ["4.4"],
       lines: ["Training: scored on the games the model learned from. Test: scored on a game it never saw.",
               "Shot level: {{best_shot}} wins. Team-game level: {{best_team}} wins, so the season extension uses it."],
-      viz: "traintest",
+      viz: ["dumbbell", "traintest"],
       go: [["Model comparison", "model"]],
       notes: "Read across each row. The model to trust is the one that holds up on the test columns."
     },

@@ -418,6 +418,13 @@ tbody td{border-bottom:1px solid var(--line)}
 .tool-card b{display:block;font-size:15px;margin-bottom:4px}
 .tool-card span{font-size:13px;color:var(--muted);line-height:1.45}
 .tbl-best td{font-weight:600}
+.slide .slide-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+@media (max-width:860px){.slide .slide-row{grid-template-columns:minmax(0,1fr)}}
+.slide .slide-row th,.slide .slide-row td{padding-left:7px;padding-right:7px}
+.slide tr.hl-good td{background:var(--ok-bg) !important;font-weight:600}
+.slide tr.hl-good td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
+.slide tr.hl-bad td{background:var(--bad-bg) !important;font-weight:600}
+.slide tr.hl-bad td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
 @media print{
   .appbar,footer,.slide-side,.slide-ctl,.slide-notes,.slide-go,#banner-slot,.page-head{display:none !important}
   .slide-wrap{display:block}
@@ -1363,7 +1370,7 @@ function renderModel(){
       card("Error per team-game",el("p",{class:"panel-cap",text:"The same predictions summed to each team's game, points per game."}),maePanel(M.team,"pts / team-game")))));
 
   // full metrics table with a level toggle
-  const mtWrap=el("div",{style:"margin-top:24px;margin-bottom:48px"});
+  const mtWrap=el("div",{style:"margin-top:24px"});
   const seg=el("span",{class:"seg",role:"group","aria-label":"Prediction level"},
     el("button",{type:"button","data-k":"shot","aria-pressed":"true",text:"Per shot"}),
     el("button",{type:"button","data-k":"team","aria-pressed":"false",text:"Per team-game"}));
@@ -1382,7 +1389,7 @@ function renderModel(){
     el("p",{class:"note",text:"Clipping linear predictions at zero removes the negative predictions but adds bias when they are summed: shot-level accuracy improves, team totals get worse."})));
 
   // calibration: predicted vs tracked, team-game level
-  const calWrap=el("div",{style:"margin-top:24px"});
+  const calWrap=el("div");
   const segC=el("span",{class:"seg",role:"group","aria-label":"Model"},
     ["pred_lm","pred_twopart","pred_rf"].map((k,i)=>el("button",{type:"button","data-k":k,"aria-pressed":String(i===0),text:lab(k)})));
   const drawCal=k=>{calWrap.innerHTML="";
@@ -1417,7 +1424,7 @@ function renderModel(){
     el("td",{class:"num"+(c.p<0.05?" em":""),text:c.est.toFixed(4)}),el("td",{class:"num",text:c.se.toFixed(4)}),
     el("td",{class:"num",text:c.p<0.001?"<0.001":c.p.toFixed(3)})))));
   const imx=Math.max(...M.importance.map(i=>i.v));
-    body.append(el("div",{class:"grid-2",style:"margin-top:24px"},
+  body.append(el("div",{class:"grid-2",style:"margin-top:24px"},
     card("Calibration against tracked results",el("div",{class:"sortbar",style:"margin:0 0 10px"},segC),calWrap,
       el("p",{class:"note",text:M.n_team_games+" team-games, each predicted by a model that never saw that game."})),
     el("div",{class:"stack"},
@@ -3097,6 +3104,30 @@ Object.assign(SV,(function(){
   V.season_games=D.meta.season_games_total;
   return V;
 })());
+Object.assign(SV,(function(){
+  const V={}, tab=(n,t)=>{const st=STAGES.find(s=>String(s.n)===n); return st&&(st.panels||[]).find(p=>p.title===t);};
+  const sv=tab("1","What a shot is worth, by component");
+  if(sv){ const r=[...sv.rows].sort((a,b)=>b.total-a.total), lo=r[r.length-1];
+    V.sv_best_zone=r[0].zone.toLowerCase(); V.sv_best=r[0].total.toFixed(2); V.sv_worst_zone=lo.zone.toLowerCase(); V.sv_worst=lo.total.toFixed(2);
+    V.sv_extra_worst=Math.round(100*(lo.foul+lo.oreb)/lo.total)+"%"; }
+  const ct=tab("3","Value of the shot taken, by contest level");
+  if(ct){ const o=ct.rows.find(r=>r.lvl==="open"), b=ct.rows.find(r=>r.lvl==="blocked");
+    if(o&&b){ V.ct_int_drop=(o.int-b.int).toFixed(2); V.ct_jump_drop=(o.jump-b.jump).toFixed(2); } }
+  const mz=tab("7","Where misallocation happens");
+  if(mz){ const r=[...mz.rows].sort((a,b)=>b.share-a.share);
+    V.mis_z1=r[0].zone.toLowerCase(); V.mis_z1_share=pc(r[0].share).replace(".0%","%"); V.mis_z1_rate=pc(r[0].rate);
+    V.mis_z2=r[1].zone.toLowerCase(); V.mis_z2_share=pc(r[1].share).replace(".0%","%");
+    V.mis_z12_share=Math.round(100*(r[0].share+r[1].share))+"%";
+    V.mis_rest_share=Math.round(100*(1-r[0].share-r[1].share))+"%"; V.mis_rest_n=r.length-2; }
+  const mc=tab("7","How the shot was created");
+  if(mc){ const r=[...mc.rows].sort((a,b)=>b.share-a.share); V.cre1=r[0].creation.toLowerCase(); V.cre1_share=Math.round(100*r[0].share)+"%";
+    V.cre1_rate=pc(r[0].rate); const cs=mc.rows.find(x=>/catch/i.test(x.creation)); if(cs) V.cs_rate=pc(cs.rate); }
+  const ck=tab("7C","Test 3 — the shot clock");
+  if(ck){ const u=ck.rows.find(r=>r.cbin==="under 4"), m=ck.rows.find(r=>r.cbin==="4 to 8");
+    if(u){ V.ck_u_shift=u.shift.toFixed(2); V.ck_u_rat=(u.rational_shift>=0?"+":"")+u.rational_shift.toFixed(2); }
+    if(m){ V.ck_m_shift=m.shift.toFixed(2); V.ck_m_rat=m.rational_shift.toFixed(2); } }
+  return V;
+})());
 function vizCanCant(){
   const col=(h,cls,items)=>el("div",{class:"ex-card"+cls},el("div",{class:"k",text:h}),
     el("ul",{class:"slide-lines",style:"margin:8px 0 0;font-size:15px"},items.map(t=>el("li",{style:"font-size:15px;margin-bottom:6px",text:fillTok(t)}))));
@@ -3121,12 +3152,178 @@ function vizPrecision(){
       cols:[{k:"half_width",label:"Within ± (pts per game)",fmt:"2"},{k:"games",label:"Games per team",fmt:"0",em:true}],
       rows:nw.precision||[]})];
 }
+// ---- table highlights, shot-value stacked bars and the misallocation heat map
+// Highlights are chosen from the numbers (highest / lowest in a column), never by name,
+// so they move with the data. spec: {hi:[col,"good"|"bad"], lo:[col,"good"|"bad"], shade:[cols]}
+function slideTable(n,title,spec){
+  const st=STAGES.find(s=>String(s.n)===String(n));
+  const p=st&&(st.panels||[]).find(x=>x.title===title);
+  const node=slidePanel(n,title); if(!p||!spec||p.type!=="table") return node;
+  const trs=[...node.querySelectorAll("tbody tr")], ci=k=>p.cols.findIndex(c=>c.k===k);
+  const mark=([k,tone],pick)=>{ const v=p.rows.map(r=>+r[k]); if(!v.length) return;
+    const j=v.indexOf(pick(...v)); if(trs[j]) trs[j].classList.add(tone==="good"?"hl-good":"hl-bad"); };
+  if(spec.hi) mark(spec.hi,Math.max); if(spec.lo) mark(spec.lo,Math.min);
+  (spec.shade||[]).forEach(k=>{ const c=ci(k); if(c<0) return;
+    const v=p.rows.map(r=>+r[k]), lo=Math.min(...v), hi=Math.max(...v);
+    trs.forEach((tr,j)=>{ const td=tr.children[c]; if(!td||hi===lo) return;
+      const a=Math.round(8+40*(v[j]-lo)/(hi-lo));
+      td.style.background="color-mix(in srgb, "+(spec.tone==="bad"?"var(--bad)":"var(--accent)")+" "+a+"%, transparent)"; });
+    const th=node.querySelectorAll("thead th")[c]; if(th) th.title="Shaded: darker = higher";
+  });
+  return node;
+}
+function vizShotValue(){
+  const st=STAGES.find(s=>String(s.n)==="1"), p=st&&st.panels.find(x=>x.title==="What a shot is worth, by component");
+  if(!p) return null;
+  const rows=[...p.rows].sort((a,b)=>b.total-a.total), mx=Math.max(...rows.map(r=>r.total));
+  const parts=[["fg","Field goal","var(--s5)"],["foul","Free throws from fouls","var(--warn-line)"],["oreb","Offensive rebounds","var(--s3)"]];
+  const hiZ=rows[0].zone, loZ=rows[rows.length-1].zone;
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Points per attempt, built up from three sources"})),
+    el("div",{class:"card-body"},
+      el("div",{class:"legend",style:"display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin-bottom:10px;color:var(--muted)"},
+        parts.map(([k,l,c])=>el("span",{style:"display:inline-flex;align-items:center;gap:6px"},
+          el("span",{style:"width:12px;height:12px;border-radius:3px;background:"+c}),l))),
+      el("div",{class:"bars fixed",style:"--lw:130px;--vw:60px"},rows.map(r=>{
+        const row=el("div",{class:"bar-row"},
+          el("div",{class:"bar-label",html:r.zone===hiZ?"<b>"+r.zone+"</b>":r.zone===loZ?"<b>"+r.zone+"</b>":r.zone}),
+          el("div",{class:"bar-track",style:"display:flex;gap:2px;background:none"},parts.map(([k,,c])=>
+            el("div",{style:"height:100%;border-radius:3px;background:"+c+";width:"+(100*r[k]/mx).toFixed(2)+"%"}))),
+          el("div",{class:"bar-val",html:"<b>"+r.total.toFixed(2)+"</b>"}));
+        row.onmousemove=e=>showTip(e,"<b>"+r.zone+"</b><br>Field "+r.fg.toFixed(3)+"<br>Fouls "+r.foul.toFixed(3)+
+          "<br>O-reb "+r.oreb.toFixed(3)+"<br><b>Total "+r.total.toFixed(3)+"</b>");
+        row.onmouseleave=hideTip; return row;}))));
+}
+function vizHeat(){
+  const Sh=D.sim&&D.sim.shots; if(!Sh||!Sh.sx) return null;
+  const B=3, F=FIBA, n=Sh.sx.length;   // 3 ft cells on the court
+  const cells=new Map();
+  for(let i=0;i<n;i++){ const x=Math.max(Sh.sx[i],F.BASE), y=Sh.sy[i]; if(Sh.sx[i]==null||y==null) continue;
+    const key=Math.floor(y/B)+","+Math.floor(x/B);
+    const c=cells.get(key)||{gy:Math.floor(y/B),gx:Math.floor(x/B),shots:0,mis:0,loss:0};
+    c.shots++; c.loss+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") c.mis++; cells.set(key,c); }
+  const all=[...cells.values()];
+  const wrap=el("div");
+  const draw=metric=>{
+    wrap.innerHTML="";
+    const val=c=>metric==="loss"?c.loss:c.mis, vs=all.map(val).filter(v=>v>0).sort((a,b)=>a-b);
+    const q=k=>vs[Math.min(vs.length-1,Math.floor(k*vs.length))];
+    const cuts=[q(.2),q(.4),q(.6),q(.8)], cls=v=>v<=0?-1:cuts.filter(c=>v>c).length;   // five classes by quintile
+    const ALPHA=[.18,.34,.5,.68,.86];
+    const {svg,layer}=courtSVG(0);
+    svg.setAttribute("aria-label","Heat map of "+(metric==="loss"?"expected points lost":"misallocated shots")+" by court location");
+    all.forEach(c=>{ const k=cls(val(c)); if(k<0) return;
+      const y0=Math.max(c.gx*B,F.BASE), h=c.gx*B+B-y0;
+      const r=S("rect",{x:c.gy*B+0.15,y:y0+0.15,width:B-0.3,height:Math.max(0.2,h-0.3),rx:0.5,
+        fill:"var(--bad)","fill-opacity":ALPHA[k],style:"cursor:default"});
+      r.addEventListener("mousemove",e=>showTip(e,"<b>"+c.shots+" shot"+(c.shots>1?"s":"")+"</b> here<br>"+
+        c.mis+" misallocated<br>"+c.loss.toFixed(2)+" expected pts lost"));
+      r.addEventListener("mouseleave",hideTip); layer.append(r); });
+    const lab=metric==="loss"?"Expected points lost":"Misallocated shots";
+    const fmt=v=>metric==="loss"?v.toFixed(2):String(Math.round(v));
+    wrap.append(svg, el("div",{style:"display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px;justify-content:center"},
+      el("span",{text:lab+":"}),
+      ALPHA.map((a,i)=>el("span",{style:"display:inline-flex;align-items:center;gap:4px"},
+        el("span",{style:"width:14px;height:14px;border-radius:3px;background:color-mix(in srgb, var(--bad) "+Math.round(a*100)+"%, transparent)"}),
+        i===0?"lowest":i===4?"highest":""))),
+      el("p",{class:"note",style:"margin:6px 0 0;text-align:center",
+        text:"Each square is 3 × 3 ft. Darker = more "+(metric==="loss"?"value lost":"misallocations")+". Hover a square for counts."}));
+  };
+  const sw=segOf([{k:"loss",label:"Points lost"},{k:"mis",label:"Misallocations"}],"loss",draw,"Heat map measure");
+  draw("loss");
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Where on the floor the value is lost"})),
+    el("div",{class:"card-body"},el("div",{class:"sortbar",style:"margin:0 0 10px"},sw),wrap));
+}
+// ---- range bar (season scenarios), dumbbell (train vs test), shot-clock lines
+const svgText=(x,y,t,o={})=>S("text",Object.assign({x,y,"font-size":12,fill:"var(--muted)"},o),t);
+function vizRange(){
+  const sc=D.impact&&D.impact.scen; if(!sc) return null;
+  const by=k=>sc.find(r=>r.scenario===k), ext=[by("Best case"),by("Worst case")], pl=[by("Low plausible"),by("High plausible")], c=by("Central");
+  if(!c) return vizImpact();
+  const lo=Math.min(...sc.map(r=>r.season_points)), hi=Math.max(...sc.map(r=>r.season_points));
+  const W=720,H=150,L=30,R=30, x0=Math.floor((lo-5)/10)*10, x1=Math.ceil((hi+5)/10)*10, X=v=>L+(W-L-R)*(v-x0)/(x1-x0), Y=70;
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,style:"width:100%;height:auto;display:block",role:"img",
+    "aria-label":"Range of season points lost per team across scenarios"});
+  for(let v=x0;v<=x1;v+=10) svg.append(S("line",{x1:X(v),x2:X(v),y1:30,y2:110,stroke:"var(--line)","stroke-width":1}),
+    svgText(X(v),128,String(v),{"text-anchor":"middle"}));
+  if(ext[0]&&ext[1]) svg.append(S("line",{x1:X(ext[0].season_points),x2:X(ext[1].season_points),y1:Y,y2:Y,stroke:"var(--s4)","stroke-width":3,"stroke-linecap":"round"}));
+  if(pl[0]&&pl[1]) svg.append(S("rect",{x:X(pl[0].season_points),y:Y-11,width:X(pl[1].season_points)-X(pl[0].season_points),height:22,rx:5,fill:"var(--accent)","fill-opacity":.28,stroke:"var(--accent)","stroke-width":1}));
+  sc.forEach(r=>{ const isC=r===c, cx=X(r.season_points);
+    const g=S("g",{style:"cursor:default"},S("circle",{cx,cy:Y,r:isC?9:6,fill:isC?"var(--accent)":"var(--surface)",stroke:isC?"var(--surface)":"var(--accent)","stroke-width":2}));
+    const up=(r.scenario==="Low plausible"||r.scenario==="High plausible");
+    g.append(svgText(cx,up?Y-20:Y+30,r.scenario,{"text-anchor":"middle","font-weight":isC?700:500,fill:isC?"var(--ink)":"var(--muted)"}));
+    if(isC) g.append(svgText(cx,Y-20,Math.round(r.season_points)+" pts · "+r.season_wins.toFixed(1)+" wins",{"text-anchor":"middle","font-weight":700,fill:"var(--ink)"}));
+    g.addEventListener("mousemove",e=>showTip(e,"<b>"+r.scenario+"</b><br>"+r.basis+"<br>"+r.season_points.toFixed(1)+" pts per season<br>"+
+      r.season_wins.toFixed(2)+" wins · "+r.recoverable_wins.toFixed(2)+" recoverable"));
+    g.addEventListener("mouseleave",hideTip); svg.append(g); });
+  svg.append(svgText(W/2,146,"Expected points lost per team per season",{"text-anchor":"middle"}));
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Season value of allocation loss, per team: the range"})),
+    el("div",{class:"card-body"},
+      el("p",{class:"note",style:"margin:0 0 6px",text:"Shaded band: the plausible range. Thin line: best to worst case. Hover a point for its assumptions."}),svg));
+}
+function vizDumbbell(){
+  const Mo=D.model; if(!Mo) return null;
+  const tr=Mo.train?Object.fromEntries(Mo.train.map(r=>[r.model,r])):{};
+  if(!Mo.train) tr.pred_lm={R_squared:Mo.r2};
+  const rows=[...Mo.shot].filter(r=>r.model!=="pred_naive").sort((a,b)=>b.R_squared-a.R_squared)
+    .map(r=>({k:r.model,name:Mo.labels[r.model]||r.model,test:r.R_squared,train:(tr[r.model]||{}).R_squared}));
+  const vals=rows.flatMap(r=>[r.test,r.train]).filter(v=>v!=null), x1=Math.min(1,Math.ceil(Math.max(...vals)*10+0.5)/10);
+  const W=720,L=150,R=70,T=26,RH=36,H=T+rows.length*RH+34, X=v=>L+(W-L-R)*v/x1;
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,style:"width:100%;height:auto;display:block",role:"img","aria-label":"Training against test R-squared for each model"});
+  for(let v=0;v<=x1+1e-9;v+=0.1) svg.append(S("line",{x1:X(v),x2:X(v),y1:T-8,y2:H-30,stroke:"var(--line)"}),svgText(X(v),H-14,v.toFixed(1),{"text-anchor":"middle"}));
+  rows.forEach((r,i)=>{ const y=T+i*RH+RH/2;
+    svg.append(svgText(L-12,y+4,r.name,{"text-anchor":"end",fill:"var(--ink)"}));
+    if(r.train!=null) svg.append(S("line",{x1:X(r.train),x2:X(r.test),y1:y,y2:y,stroke:"var(--s4)","stroke-width":3}),
+      S("circle",{cx:X(r.train),cy:y,r:7,fill:"var(--surface)",stroke:"var(--accent)","stroke-width":2.5}));
+    svg.append(S("circle",{cx:X(r.test),cy:y,r:7,fill:"var(--accent)",stroke:"var(--surface)","stroke-width":2}));
+    svg.append(svgText(W-R+10,y+4,r.train!=null?"−"+Math.max(0,r.train-r.test).toFixed(3):"",{fill:"var(--ink)"}));
+  });
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Training vs test R², shot level: the gap is the overfitting"})),
+    el("div",{class:"card-body"},
+      el("div",{style:"display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap"},
+        el("span",{html:'<svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--accent)" stroke-width="2"/></svg> Training (games it learned from)'}),
+        el("span",{html:'<svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="var(--accent)"/></svg> Test (a game it never saw)'}),
+        el("span",{text:"Right column: R² lost from training to test"})),
+      svg,
+      Mo.train?null:el("p",{class:"note",style:"margin:6px 0 0",text:"Training dots for the other models appear after export_bundle.R is re-run."})));
+}
+function vizClock(){
+  const st=STAGES.find(s=>String(s.n)==="7C"), p=st&&st.panels.find(x=>x.title==="Test 3 — the shot clock");
+  if(!p) return null;
+  const order=["8 to 12","4 to 8","under 4"];   // the clock running down, left to right
+  const rows=[{cbin:"over 12",shift:0,se:0,rational_shift:0},...order.map(k=>p.rows.find(r=>r.cbin===k)).filter(Boolean)];
+  const ys=rows.flatMap(r=>[r.shift+1.96*r.se,r.shift-1.96*r.se,r.rational_shift]);
+  const y0=Math.floor(Math.min(0,...ys)*20)/20, y1=Math.ceil(Math.max(...ys)*20)/20;
+  const W=720,H=280,L=56,R=130,T=20,B=44, X=i=>L+(W-L-R)*i/(rows.length-1), Y=v=>T+(H-T-B)*(y1-v)/(y1-y0);
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,style:"width:100%;height:auto;display:block",role:"img","aria-label":"Players' shooting shift against the rational shift as the shot clock runs down"});
+  for(let v=y0;v<=y1+1e-9;v+=0.05) svg.append(S("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:Math.abs(v)<1e-9?"var(--muted)":"var(--line)"}),
+    svgText(L-8,Y(v)+4,(v>0?"+":"")+v.toFixed(2),{"text-anchor":"end"}));
+  rows.forEach((r,i)=>svg.append(svgText(X(i),H-B+20,r.cbin==="over 12"?"over 12 s":r.cbin+" s",{"text-anchor":"middle"})));
+  svg.append(svgText((L+W-R)/2,H-6,"Seconds left on the shot clock",{"text-anchor":"middle"}));
+  const band=rows.map((r,i)=>[X(i),Y(r.shift+1.96*r.se)]).concat(rows.map((r,i)=>[X(i),Y(r.shift-1.96*r.se)]).reverse());
+  svg.append(S("path",{d:pathD(band)+" Z",fill:"var(--bad)","fill-opacity":.12}));
+  const line=(k,col,dash)=>S("path",{d:pathD(rows.map((r,i)=>[X(i),Y(r[k])])),fill:"none",stroke:col,"stroke-width":2.5,"stroke-dasharray":dash||null});
+  svg.append(line("rational_shift","var(--s5)","6 5"),line("shift","var(--bad)"));
+  rows.forEach((r,i)=>{ 
+    const g=S("g",{},S("circle",{cx:X(i),cy:Y(r.shift),r:5,fill:"var(--bad)",stroke:"var(--surface)","stroke-width":2}),
+      S("circle",{cx:X(i),cy:Y(r.rational_shift),r:4,fill:"var(--s5)",stroke:"var(--surface)","stroke-width":2}),
+      S("rect",{x:X(i)-24,y:T,width:48,height:H-T-B,fill:"transparent"}));
+    g.addEventListener("mousemove",e=>showTip(e,"<b>"+r.cbin+" s left</b><br>Players: "+(r.shift>=0?"+":"")+r.shift.toFixed(3)+
+      (r.se?" (±"+(1.96*r.se).toFixed(3)+")":"")+"<br>Rational: "+(r.rational_shift>=0?"+":"")+r.rational_shift.toFixed(3)));
+    g.addEventListener("mouseleave",hideTip); svg.append(g); });
+  const last=rows[rows.length-1], li=rows.length-1;
+  svg.append(svgText(X(li)+12,Y(last.shift)+4,"Players",{fill:"var(--bad)","font-weight":700}),
+             svgText(X(li)+12,Y(last.rational_shift)+4,"Rational",{fill:"var(--s5)","font-weight":700}));
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"How much more willing to shoot, as the clock runs down"})),
+    el("div",{class:"card-body"},
+      el("p",{class:"note",style:"margin:0 0 6px",text:"Points by which players lower their bar for their own shot, against how far the value of continuing the possession actually falls. Both relative to over 12 seconds. Shaded: 95% interval."}),svg));
+}
 function slideViz(v){
   if(v==null) return null;
   if(Array.isArray(v)) return v.map(slideViz);
   if(typeof v==="string") return ({example:vizExample,teams:vizTeams,traintest:vizTrainTest,
-    impact:vizImpact,tool:vizTool,models:vizModels,drivers:vizDrivers,accuracy:vizAccuracy,cancant:vizCanCant,precision:vizPrecision}[v]||(()=>el("p",{class:"note",text:"Unknown visual: "+v})))();
-  if(v.panel) return slidePanel(v.panel[0],v.panel[1]);
+    impact:vizImpact,tool:vizTool,models:vizModels,drivers:vizDrivers,accuracy:vizAccuracy,cancant:vizCanCant,precision:vizPrecision,shotvalue:vizShotValue,heat:vizHeat,range:vizRange,dumbbell:vizDumbbell,clock:vizClock}[v]||(()=>el("p",{class:"note",text:"Unknown visual: "+v})))();
+  if(v.panel) return v.hl?slideTable(v.panel[0],v.panel[1],v.hl):slidePanel(v.panel[0],v.panel[1]);
+  if(v.row) return el("div",{class:"grid-2 slide-row",style:"align-items:start;margin-bottom:0"},v.row.map(slideViz));
   if(v.stats) return slideStats(v.stats);
   if(v.cards) return el("div",{class:"tool-grid",style:v.cards.length===4?"grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))":""},v.cards.map(([k,b,t])=>el("div",{class:"ex-card"},
     el("div",{class:"k",text:fillTok(k)}),el("div",{class:"who",style:"font-size:16px",text:fillTok(b)}),
