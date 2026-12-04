@@ -2761,7 +2761,8 @@ function shotChartCard(t,ps){
   };
   // hot / cold: blue = colder than the league in that zone, grey = at par, orange = hotter.
   // Five fixed steps, so the same colour always means the same gap.
-  const effStep=d=>d==null?null:d<=-0.06?0:d<=-0.02?1:d<0.02?2:d<0.06?3:4;
+  // stepped on the rounded value, so two chips showing the same number share a colour
+  const effStep=d=>{ if(d==null) return null; d=Math.round(d*100)/100; return d<=-0.06?0:d<=-0.02?1:d<0.02?2:d<0.06?3:4; };
   const EFF=["var(--cold)","var(--cold-2)","var(--par)","var(--hot-2)","var(--hot)"];
   const effCol=d=>{const k=effStep(d); return k==null?"var(--line)":EFF[k];};
   const effInk=d=>{const k=effStep(d); return k===0||k===4?"var(--heat-ink)":"var(--ink)";};
@@ -2803,8 +2804,15 @@ function shotChartCard(t,ps){
     });
     courtBox.innerHTML="";
     courtBox.append(svg);
-    if(!nT) courtBox.append(el("p",{class:"note",style:"text-align:center;margin:8px 0 0",
-      text:(p?"This player has":"This team has")+" no tracked shots, so the court is empty. The zone table uses the full season."}));
+    if(!nT){
+      const tg=[...new Set(Sh?Sh.game.filter((g,i)=>Sh.team[i]===t.id):[])].map(g=>(D.sim.games||[]).find(x=>String(x.id)===String(g))).filter(Boolean);
+      const gl=tg.map(g=>g.label+(g.date?" ("+g.date+")":"")).join("; ");
+      courtBox.append(el("div",{class:"note-box",style:"margin-top:10px"},
+        el("b",{text:"No hexagons: no tracked shots. "}),
+        p?(tg.length?p.name+" did not attempt a shot in "+t.name+"'s tracked game"+(tg.length>1?"s":"")+" ("+gl+").":t.name+" has no tracked games."):
+          t.name+" has no tracked games, so there are no shot locations.",
+        " The zone table beside the court uses every season game."));
+    }
     // key under the court
     keyBox.innerHTML="";
     const sw=c=>el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;background:"+c});
@@ -2839,7 +2847,9 @@ function shotChartCard(t,ps){
       el("p",{class:"note",style:"margin:8px 0 0",text:"Season aggregates, every game. “vs league” is points per attempt above or below the league in that zone, on the same hot/cold scale as the hexagons."}));
   };
   const sel=el("select",{"aria-label":"Player",style:"font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%"},
-    el("option",{value:"",text:"Whole roster"}), ps.map(p=>el("option",{value:p.pid,text:p.name})));
+    el("option",{value:"",text:"Whole roster"}), ps.map(p=>{
+      const k=Sh?Sh.pid.filter((x,i)=>String(x)===String(p.pid)&&Sh.team[i]===t.id).length:0;
+      return el("option",{value:p.pid,text:p.name+(k?" \u00B7 "+k+" tracked shot"+(k>1?"s":""):" \u00B7 no tracked shots")});}));
   sel.onchange=()=>{st.pid=sel.value||null; draw();};
   const card=el("div",{class:"card",id:"shot-chart",style:"margin-top:16px"},
     el("div",{class:"card-head"},head),
