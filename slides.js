@@ -158,23 +158,47 @@ window.APP_SLIDES = {
     },
     {
       kicker: "Part 3 · Diagnosis",
-      title: "Every team loses some; the spread is real",
+      title: "Every team loses some; the ranking reflects shot mix",
       req: ["4.3", "4.5"],
       lines: ["Season-scaled loss averages {{loss_pg}} points per team-game.",
-              "Most: {{top_team}} ({{top_loss}}). Least: {{low_team}} ({{low_loss}})."],
+              "Most: {{top_team}} ({{top_loss}}). Least: {{low_team}} ({{low_loss}}).",
+              "The gaps come from what shots each team takes. With one or two games per team, a team's own decision-making can't yet be separated from noise."],
       viz: "teams",
       go: [["Teams", "teams"], ["Compare teams", "compare/teams"]],
-      notes: "Ten tracked games carried to every team through the season model. Intervals are wide for one-game teams."
+      notes: "Say this plainly: the ranking is the season model applied to each team's full-season shot mix. A direct test for real team-to-team differences in the tracked games is not significant (p = {{het_p}}), so this is not yet a verdict on any team's decision-makers."
     },
     {
       kicker: "Part 4 · Prediction",
-      title: "Can we predict loss without tracking every game?",
+      title: "Five ways to predict it, graded like a scout",
       req: ["4.4"],
-      lines: ["Five models, the same five shot features, scored on games each never saw (leave-one-game-out).",
-              "Shot level: {{best_shot}} wins. Team-game level: {{best_team}} wins, so the season extension uses it."],
-      viz: "traintest",
+      lines: ["Goal: estimate a team's lost value without tracking every one of its games.",
+              "Every model is graded on a game it never saw, like judging a player on games, not practice reps.",
+              "Per shot, the {{best_shot}} is most accurate. For a team's game total, the {{tg_best}} is, so the season numbers use it."],
+      viz: "models",
+      go: [["Model comparison", "model"]],
+      notes: "Keep this light: five candidates from simplest to most flexible. Grading on unseen games is what stops a model from just memorising the ten games."
+    },
+    {
+      kicker: "Part 4 · Prediction",
+      title: "What drives the lost value",
+      req: ["4.4", "4.5"],
+      lines: ["A contested two costs {{c2_pts}} more points per 100 shots than an open one.",
+              "Paint and mid-range shots leave more on the table than shots at the rim.",
+              "Shots off the dribble add no reliable extra cost once location and contest are known."],
+      viz: "drivers",
+      go: [["Model comparison", "model"], ["Stage 7 · diagnosis", "stages/7"]],
+      notes: "Coaching read: the leak is contested twos away from the rim, where an open teammate was usually available. Self-creation is not the problem by itself."
+    },
+    {
+      kicker: "Part 4 · Prediction",
+      title: "How far to trust the prediction",
+      req: ["4.4"],
+      lines: ["On a game it never saw, the model's team total is typically off by {{tg_mae}} points.",
+              "That is {{tg_cut}} less error than assuming every team loses the league average.",
+              "Good enough to rank teams and spot outliers; not precise enough to judge a single game."],
+      viz: "accuracy",
       go: [["Model comparison", "model"], ["Stage 8 · season model", "stages/8"]],
-      notes: "Read across each row: training error is the model scored on the games it learned from, test error on a game it never saw. The model to trust is the one that holds up on the test columns."
+      notes: "Translate the stats: MAE becomes points per game, R-squared becomes share of differences explained. The full train-vs-test table is in the appendix."
     },
     {
       kicker: "Part 5 · Front office",
@@ -199,18 +223,30 @@ window.APP_SLIDES = {
       notes: "Built with AI as a static HTML app, reading the R results directly. Live demo here."
     },
     {
-      kicker: "Wrap-up",
-      title: "Limitations and what comes next",
+      kicker: "Wrap-up · Limitations",
+      title: "What this can and can't tell you",
       req: ["lim"],
-      lines: ["{{games}} tracked games: one or two per team, so team estimates are wide.",
-              "Broadcast tracking misses some off-screen players; feasibility rules are judgment calls, tested for sensitivity.",
-              "The prediction model explains part of the variation (R² {{r2}}); more games would tighten it.",
-              "Next: more tracked games, defense-specific closeouts, play-type context."],
-      go: [["Impact · sample size", "impact"], ["How it works", "stages/0"]],
-      notes: "Be direct about what ten games can and can't say. The sample-size section shows how many games would be needed."
+      lines: ["This is a measurement of decisions, not a verdict on players or coaches.",
+              "Every number here is expected points: what a typical shot of that kind is worth, not what happened."],
+      viz: "cancant",
+      go: [["Teams · intervals", "teams"], ["Film room", "sim/film"]],
+      notes: "Lead with the limits rather than hiding them. The league-wide findings are solid; the team-level and player-level reads need more games before anyone acts on them."
     },
-
+    {
+      kicker: "Wrap-up · Limitations",
+      title: "How sure we are, and what would make us surer",
+      req: ["lim"],
+      lines: ["{{games}} tracked games. Teams with one game: {{teams_1}}; with two: {{teams_2}}; with none: {{teams_0}}.",
+              "League-wide the estimate is within ±{{hw_league}} points per team-game. For one team from one game, ±{{hw_1}}.",
+              "About {{games_05}} games per team would bring that to ±0.5; telling two teams 1 point apart takes about {{games_diff1}} each.",
+              "Dropping any one game moves the league estimate only between {{logo_lo}} and {{logo_hi}}."],
+      viz: "precision",
+      go: [["Impact · sample size", "impact"], ["Stage 8 · season model", "stages/8"]],
+      notes: "The fix is data, not a better model: the same pipeline runs unchanged on more tracked games."
+    },
     // ---------------------------------------------------------------- appendix
+    // detail_for: the start of a main slide's title. The slide then says which main slide it
+    // backs up, gets a back button, and that main slide gets a button to it.
     {
       appendix: true,
       kicker: "Appendix",
@@ -223,6 +259,18 @@ window.APP_SLIDES = {
     },
     {
       appendix: true,
+      detail_for: "Most shots lose nothing",
+      kicker: "Appendix",
+      title: "Possession regimes",
+      req: ["4.3"],
+      lines: ["Every shot sorted by how clear the decision was: a clear misallocation, a close call, a forced shot (every option on the floor, this one included, was poor), or a good decision.",
+              "This separates the losses worth coaching from the ones that were never really a choice."],
+      viz: {panel: ["6", "Shots by regime"]},
+      go: [["Stage 6 · regimes", "stages/6"]]
+    },
+    {
+      appendix: true,
+      detail_for: "Where and when the value is lost",
       kicker: "Appendix",
       title: "Who gets overlooked",
       req: ["4.5"],
@@ -233,22 +281,51 @@ window.APP_SLIDES = {
     },
     {
       appendix: true,
+      detail_for: "Where and when the value is lost",
       kicker: "Appendix",
-      title: "Four economic tests",
+      title: "Four economic tests: is the loss a mistake, or a reason?",
       req: ["4.5"],
-      lines: ["Crunch time, after a make, the shot clock, and whether the option was visible."],
-      viz: {panel: ["7C", "Test 3 — the shot clock"]},
+      lines: ["Not every flagged shot is a bad decision. Each test checks one rational reason a player might pass up the better option, and how much of the loss it explains.",
+              "If a test explains a lot of the loss, the flag overstates the mistake. If it explains little, the loss is a real decision problem worth coaching."],
+      viz: [{cards: [
+              ["Test 1", "Crunch time", "Late in close games, chasing win probability can beat chasing expected points. How much loss falls in those moments?"],
+              ["Test 2", "After a make", "Do players who just scored pass up better teammates more often (hot-hand behavior)?"],
+              ["Test 3", "The shot clock", "As the clock runs down, the bar for shooting should fall. Does players' behavior fall with it?"],
+              ["Test 4", "Was it visible?", "Was the overlooked teammate behind or beside the shooter? If so, the miss is about sight, not judgment."]]},
+            {panel: ["7C", "Test 3 — the shot clock"]}],
       go: [["Stage 7C · all four tests", "stages/7C"]],
-      notes: "Behavioral tests of when decisions get worse."
+      notes: "Frame it as fairness to the players: before calling a flagged shot a mistake, we checked four reasons it might have been the right call. The shot-clock table shows players shooting more readily late in the clock, roughly in line with what the falling value of continuing would justify."
     },
     {
       appendix: true,
+      detail_for: "How far to trust the prediction",
       kicker: "Appendix",
-      title: "Possession regimes",
-      req: ["4.3"],
-      lines: ["Each shot sorted into misallocation, close call, forced, or good."],
-      viz: {panel: ["6", "Shots by regime"]},
-      go: [["Stage 6 · regimes", "stages/6"]]
+      title: "Training vs test results, all five models",
+      req: ["4.4"],
+      lines: ["Training: scored on the games the model learned from. Test: scored on a game it never saw.",
+              "Shot level: {{best_shot}} wins. Team-game level: {{best_team}} wins, so the season extension uses it."],
+      viz: "traintest",
+      go: [["Model comparison", "model"]],
+      notes: "Read across each row. The model to trust is the one that holds up on the test columns."
+    },
+    {
+      appendix: true,
+      detail_for: "How sure we are",
+      kicker: "Appendix · Limitations",
+      title: "Every limitation, in one place",
+      req: ["lim"],
+      viz: {cards: [
+        ["Data", "Ten games", "{{games}} of {{season_games}} season games are tracked, one or two per team. League-wide results are stable; team and player results are not yet."],
+        ["Data", "Broadcast tracking", "Players off camera are missing or estimated, so some options are invisible to the model, and some may be wrongly placed."],
+        ["Method", "Expected, not actual", "Shot values are league and player averages by zone and contest. A specific shooter on a specific night can beat or miss them."],
+        ["Method", "Judgment calls", "Pass speed, closeouts and the feasibility rules ({{stat:4:Dropped by the rules}} options dropped) are choices. Changing them moves the season figure between {{range_pts}} points."],
+        ["Method", "No play-call context", "The data does not know the set, the scheme, fatigue or the score plan. A better option on paper may not have been the designed read."],
+        ["Model", "Partial fit", "The team-game model explains {{tg_r2}} of game-to-game differences. The rest is noise or things not measured."],
+        ["Model", "Season extension", "Season totals assume the ten-game relationship holds for every team's full schedule."],
+        ["Inference", "Teams not yet separable", "A direct test finds no team-to-team difference beyond noise in the tracked games (p = {{het_p}})."]
+      ]},
+      go: [["Stage 4 · rules", "stages/4"], ["Stage 8 · season model", "stages/8"]],
+      notes: "The full list for questions. Each item says what it affects, so the audience knows which numbers to lean on."
     }
   ]
 };

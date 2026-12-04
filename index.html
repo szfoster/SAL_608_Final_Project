@@ -356,7 +356,7 @@ tbody td{border-bottom:1px solid var(--line)}
 .reqs{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:10px 12px}
 .reqs h4{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
          font-weight:600;margin:0 0 6px}
-.reqs, .req-tag{display:none}
+.reqs-grid{display:flex;flex-wrap:wrap;gap:5px}
 .req-item{display:inline-flex;gap:5px;align-items:baseline;font:inherit;font-size:12px;
           background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 9px;
           color:var(--muted);cursor:pointer;text-align:left}
@@ -385,6 +385,7 @@ tbody td{border-bottom:1px solid var(--line)}
 .slide-go .go-btn{font:inherit;font-size:13.5px;font-weight:550;cursor:pointer;border-radius:999px;
                   padding:8px 16px;border:1px solid var(--accent);background:var(--accent);color:#fff}
 .slide-go .go-btn:hover{filter:brightness(1.08)}
+.slide-go .go-btn.ghost{background:var(--surface);color:var(--accent);border-color:var(--accent-line)}
 .slide-go .go-lab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
                   font-weight:600;align-self:center;margin-right:4px}
 .slide-notes{margin-top:14px;font-size:13.5px;color:var(--muted);line-height:1.55;
@@ -599,6 +600,7 @@ footer hr{border:0;border-top:1px solid var(--line);margin:0 0 16px}
   box-shadow:0 6px 20px -8px rgba(0,0,0,.5);
 }
 #tip b{font-weight:650}
+#slide-reqs{display:none !important}
 </style>
 </head>
 <body>
@@ -1290,8 +1292,8 @@ function renderModel(){
     " has the lowest error ("+pct(shotBest.MAE,lmS.MAE)+" below linear regression). Summed to team-games, "+
     lab(teamBest.model).toLowerCase()+" wins. The season extension in Stage 8 predicts team totals, so it keeps "+
     lab(teamBest.model).toLowerCase()+"."}));
-    
-    // the five models compared: what each is, and how it was fit in R (Stage 8B)
+
+  // the five models compared: what each is, and how it was fit in R (Stage 8B)
   const MODELS=[
     ["pred_naive","Naive baseline",
      "Predicts the average loss for every shot. The floor any real model has to beat.",
@@ -1312,7 +1314,7 @@ function renderModel(){
   const codeCss="margin:10px 0 0;padding:10px 12px;border-radius:8px;background:var(--surface-2);"+
     "border:1px solid var(--line);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;"+
     "white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)";
-  body.append(el("div",{class:"card"},
+  body.append(el("div",{class:"card",style:"margin-bottom:24px"},
     el("div",{class:"card-head"},el("h3",{text:"The five models"})),
     el("div",{class:"card-body"},
       el("p",{class:"note",style:"margin:0 0 12px",text:"Same five shot features for every model. Each is scored on games it never saw (leave-one-game-out), at the shot level and summed to team-games. Code from Stage 8B of the R Markdown."}),
@@ -1323,7 +1325,7 @@ function renderModel(){
           el("div",{class:"what",style:"margin-top:6px;line-height:1.5",text:txt}),
           el("pre",{style:codeCss,text:code})))))));
 
-  body.append(el("div",{class:"card",style:"margin-bottom:24px"},
+  body.append(el("div",{class:"tiles"},
     tile("Shots modelled",M.n_shots.toLocaleString(),M.n_games+" games, left out one at a time"),
     tile("No loss",pc(M.zero_share),"of shots — the best option was taken"),
     tile("Mean loss",M.mean_loss.toFixed(3),"points per shot · max "+M.max_loss.toFixed(3)),
@@ -3024,13 +3026,111 @@ function vizTool(){
     const c=el("button",{class:"tool-card",type:"button"},el("b",{text:b}),el("span",{text:t}));
     c.onclick=()=>{location.hash="#/"+r;}; return c;}));
 }
+// ---- plain-language model slides: tokens and three visuals (models, drivers, accuracy)
+Object.assign(SV,(function(){
+  const Mo=D.model; if(!Mo) return {};
+  const tm=k=>Mo.team.find(m=>m.model===k)||{}, best=[...Mo.team].filter(m=>m.model!=="pred_naive").sort((a,b)=>a.MAE-b.MAE)[0];
+  const nv=tm("pred_naive"), sig=(Mo.coef||[]).filter(c=>c.term!=="(Intercept)"&&c.p<0.05).sort((a,b)=>b.est-a.est);
+  return {tg_mae:best.MAE.toFixed(2), naive_tg_mae:(nv.MAE||0).toFixed(2),
+    tg_cut:nv.MAE?Math.round(100*(1-best.MAE/nv.MAE))+"%":"–", tg_r2:Math.round(100*best.R_squared)+"%",
+    tg_best:(Mo.labels[best.model]||best.model).toLowerCase(),
+    top_driver:sig[0]?sig[0].term.toLowerCase():"–", top_driver_pts:sig[0]?(100*sig[0].est).toFixed(1):"–",
+    c2_pts:(c=>c?(100*c.est).toFixed(1):"–")((Mo.coef||[]).find(c=>c.term==="Contested 2"))};
+})());
+function vizModels(){
+  const Mo=D.model; if(!Mo) return null;
+  const bS=[...Mo.shot].filter(m=>m.model!=="pred_naive").sort((a,b)=>a.MAE-b.MAE)[0].model,
+        bT=[...Mo.team].filter(m=>m.model!=="pred_naive").sort((a,b)=>a.MAE-b.MAE)[0].model;
+  const items=[["pred_naive","Naive baseline","Guess the league average for every shot. The bar to beat."],
+    ["pred_lm","Linear regression","One fixed cost for each shot type, added up. Easy to explain."],
+    ["pred_lm_clipped","Clipped linear","Same, but never predicts below zero."],
+    ["pred_rf","Random forest","500 decision trees voting. Catches combinations, harder to explain."],
+    ["pred_twopart","Two-part","First: does the shot lose anything? Then: how much?"]];
+  return el("div",{class:"tool-grid"},items.map(([k,n,t])=>el("div",{class:"ex-card"+(k===bT?" alt":"")},
+    el("div",{class:"k",text:k===bS&&k===bT?"Best overall":k===bT?"Best per game · used":k===bS?"Best per shot":" "}),
+    el("div",{class:"who",style:"font-size:16px",text:n}),el("div",{class:"what",style:"line-height:1.45",text:t}))));
+}
+function vizDrivers(){
+  const Mo=D.model; if(!Mo||!Mo.coef) return null;
+  const nice={"Paint":"Paint (vs at the rim)","Mid-range":"Mid-range (vs at the rim)","Corner 3":"Corner 3 (vs at the rim)",
+    "Above break 3":"Above-break 3 (vs at the rim)","Contested 2":"Contested two (vs open)","Contested 3":"Contested three (vs open)",
+    "Off-dribble 2":"Off-the-dribble two","Off-dribble 3":"Off-the-dribble three"};
+  const cf=Mo.coef.filter(c=>c.term!=="(Intercept)").map(c=>({...c,pts:100*c.est})).sort((a,b)=>b.pts-a.pts);
+  const mx=Math.max(...cf.map(c=>Math.abs(c.pts)));
+  return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Extra points lost per 100 shots, by shot type"})),
+    el("div",{class:"card-body"},
+      el("p",{class:"note",style:"margin:0 0 10px",text:"From the linear model. Grey bars: no reliable effect (p ≥ 0.05)."}),
+      el("div",{class:"bars fixed",style:"--lw:210px;--vw:150px"},cf.map(c=>{
+        const s=c.p<0.05, row=el("div",{class:"bar-row"},el("div",{class:"bar-label",text:nice[c.term]||c.term}),
+          el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*Math.max(0,c.pts)/mx).toFixed(1)+"%;background:"+(s?"var(--accent)":"var(--s4)")})),
+          el("div",{class:"bar-val",html:"<b>"+(c.pts>=0?"+":"")+c.pts.toFixed(1)+"</b>"+(s?"":" · not significant")}));
+        row.onmousemove=e=>showTip(e,"<b>"+(nice[c.term]||c.term)+"</b><br>"+(c.pts>=0?"+":"")+c.pts.toFixed(2)+" pts per 100 shots<br>p = "+(c.p<0.001?"<0.001":c.p.toFixed(3)));
+        row.onmouseleave=hideTip; return row;}))));
+}
+function vizAccuracy(){
+  const Mo=D.model; if(!Mo) return null;
+  const arr=[...Mo.team].sort((a,b)=>a.MAE-b.MAE), mx=Math.max(...arr.map(m=>m.MAE)), best=arr.find(m=>m.model!=="pred_naive").model;
+  return [el("div",{class:"tiles"},
+      tile("Off by, per game",SV.tg_mae+" pts","typical miss on a team's game total"),
+      tile("Better than guessing",SV.tg_cut,"less error than the league average ("+SV.naive_tg_mae+")"),
+      tile("Explains",SV.tg_r2,"of the game-to-game differences")),
+    el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Typical miss per team-game, on games the model never saw"})),
+      el("div",{class:"card-body"},el("div",{class:"bars fixed",style:"--lw:170px;--vw:90px"},arr.map(m=>
+        el("div",{class:"bar-row"},el("div",{class:"bar-label",text:Mo.labels[m.model]||m.model}),
+          el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*m.MAE/mx).toFixed(1)+"%;background:"+(m.model===best?"var(--accent)":"var(--s4)")})),
+          el("div",{class:"bar-val",html:"<b>"+m.MAE.toFixed(2)+"</b> pts"}))))))];
+}
+// ---- limitations: tokens and two visuals (cancant, precision), all from data.js
+Object.assign(SV,(function(){
+  const V={}, Sa=D.sample||{}, f2=x=>(+x).toFixed(2);
+  const tg=D.teams.map(t=>t.tracked_games||0);
+  V.teams_0=tg.filter(x=>x===0).length; V.teams_1=tg.filter(x=>x===1).length; V.teams_2=tg.filter(x=>x>=2).length;
+  const nw=Sa.need||{}, now=k=>((nw.now||[]).find(r=>r.n===k)||{}).half_width;
+  V.hw_1=now(1)!=null?f2(now(1)):"–"; V.hw_2=now(2)!=null?f2(now(2)):"–";
+  const lg=(nw.now||[]).find(r=>r.n>2); V.hw_league=lg?f2(lg.half_width):"–";
+  const pr=h=>((nw.precision||[]).find(r=>Math.abs(r.half_width-h)<1e-9)||{}).games;
+  V.games_05=pr(0.5)??"–"; V.games_03=pr(0.3)??"–";
+  const df=((nw.difference||[]).find(r=>Math.abs(r.difference-1)<1e-9)||{}).games_per_team; V.games_diff1=df??"–";
+  const lr=(Sa.logo&&Sa.logo.rows||[]).map(r=>r.season_rate);
+  if(lr.length){ V.logo_lo=f2(Math.min(...lr)); V.logo_hi=f2(Math.max(...lr)); }
+  V.het_p=Sa.het&&Sa.het.p!=null?(+Sa.het.p).toFixed(2):"–";
+  V.season_games=D.meta.season_games_total;
+  return V;
+})());
+function vizCanCant(){
+  const col=(h,cls,items)=>el("div",{class:"ex-card"+cls},el("div",{class:"k",text:h}),
+    el("ul",{class:"slide-lines",style:"margin:8px 0 0;font-size:15px"},items.map(t=>el("li",{style:"font-size:15px;margin-bottom:6px",text:fillTok(t)}))));
+  return el("div",{class:"tool-grid",style:"grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"},
+    col("It can tell you"," alt",["Which shot types and situations leak value, league-wide",
+      "How big the leak is, in points and wins, with a range",
+      "Which specific possessions to pull for film"]),
+    col("It can't tell you yet","",["Whether one team decides better than another (p = {{het_p}})",
+      "What a single game says about a team (±{{hw_1}} pts)",
+      "Why a player passed up the option: play call, scheme, fatigue"]));
+}
+function vizPrecision(){
+  const nw=(D.sample||{}).need; if(!nw) return null;
+  const rows=nw.now||[], mx=Math.max(...rows.map(r=>r.half_width));
+  return [el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"How wide the uncertainty is today (± points per team-game, 95%)"})),
+      el("div",{class:"card-body"},el("div",{class:"bars fixed",style:"--lw:230px;--vw:90px"},rows.map(r=>
+        el("div",{class:"bar-row"},el("div",{class:"bar-label",text:r.level}),
+          el("div",{class:"bar-track"},el("div",{class:"bar-fill",style:"width:"+(100*r.half_width/mx).toFixed(1)+"%;background:"+(r.n>2?"var(--accent)":"var(--s4)")})),
+          el("div",{class:"bar-val",html:"<b>±"+r.half_width.toFixed(2)+"</b>"})))))),
+    renderPanel({type:"table",title:"Tracked games needed per team",
+      caption:"To pin one team's loss down to the margin shown. Today each team has one or two games.",
+      cols:[{k:"half_width",label:"Within ± (pts per game)",fmt:"2"},{k:"games",label:"Games per team",fmt:"0",em:true}],
+      rows:nw.precision||[]})];
+}
 function slideViz(v){
   if(v==null) return null;
   if(Array.isArray(v)) return v.map(slideViz);
   if(typeof v==="string") return ({example:vizExample,teams:vizTeams,traintest:vizTrainTest,
-    impact:vizImpact,tool:vizTool}[v]||(()=>el("p",{class:"note",text:"Unknown visual: "+v})))();
+    impact:vizImpact,tool:vizTool,models:vizModels,drivers:vizDrivers,accuracy:vizAccuracy,cancant:vizCanCant,precision:vizPrecision}[v]||(()=>el("p",{class:"note",text:"Unknown visual: "+v})))();
   if(v.panel) return slidePanel(v.panel[0],v.panel[1]);
   if(v.stats) return slideStats(v.stats);
+  if(v.cards) return el("div",{class:"tool-grid",style:v.cards.length===4?"grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))":""},v.cards.map(([k,b,t])=>el("div",{class:"ex-card"},
+    el("div",{class:"k",text:fillTok(k)}),el("div",{class:"who",style:"font-size:16px",text:fillTok(b)}),
+    el("div",{class:"what",style:"line-height:1.45",text:fillTok(t)}))));
   if(v.img)   return el("img",{src:v.img,alt:fillTok(v.alt||""),style:"max-width:100%;border-radius:8px"});
   return null;
 }
@@ -3059,20 +3159,32 @@ function drawReqs(){
     grid.append(b);
   });
 }
+// appendix links: an appendix slide's detail_for names the main slide it backs up
+const firstApp=SLIDES.findIndex(x=>x.appendix);
+const appLabel=j=>"A"+(j-firstApp+1);
+const mainFor=sl=>sl.detail_for?SLIDES.findIndex(x=>!x.appendix&&fillTok(x.title).startsWith(sl.detail_for)):-1;
 function buildSlide(i,opts){
   const sl=SLIDES[i-1], isTitle=sl.kind==="title";
+  const m=mainFor(sl);
+  const kicker=sl.appendix?"Appendix "+appLabel(i-1)+(m>=0?" \u00B7 Detail behind slide "+(m+1)+": "+fillTok(SLIDES[m].title):" \u00B7 Reference"):fillTok(sl.kicker||"");
   const reqLab=k=>((SCFG.REQS||[]).find(r=>r.k===k)||{label:k}).label;
   const box=el("article",{class:"slide"+(isTitle?" title-slide":"")});
   box.append(el("div",{class:"slide-top"},
     el("div",{},(sl.req||[]).map(k=>el("span",{class:"req-tag",title:reqLab(k),text:k.match(/^\d/)?"Req "+k:reqLab(k)})),
-      sl.kicker?el("span",{class:"slide-kicker",text:fillTok(sl.kicker)}):null),
-    el("span",{class:"slide-count",text:i+" / "+SLIDES.length})));
+      kicker?el("span",{class:"slide-kicker",text:kicker}):null),
+    el("span",{class:"slide-count",text:(sl.appendix?appLabel(i-1)+" \u00B7 ":"")+i+" / "+SLIDES.length})));
   box.append(el("h1",{text:fillTok(sl.title)}));
   if(sl.lines&&sl.lines.length) box.append(el("ul",{class:"slide-lines"},sl.lines.map(t=>el("li",{text:fillTok(t)}))));
   const viz=slideViz(sl.viz);
   if(viz) box.append(el("div",{class:"slide-viz"},viz));
-  if(sl.go&&sl.go.length) box.append(el("div",{class:"slide-go"},el("span",{class:"go-lab",text:"Show in the app"}),
-    sl.go.map(([lab,r])=>{const b=el("button",{class:"go-btn",type:"button",text:fillTok(lab)+" →"});
+  // back to the main slide (appendix), or on to its appendix detail (main slide)
+  const links=[];
+  if(m>=0) links.push(["\u2190 Back to slide "+(m+1),m+1]);
+  if(!sl.appendix) SLIDES.forEach((x,j)=>{ if(mainFor(x)===i-1) links.push(["Appendix "+appLabel(j)+": "+fillTok(x.title)+" \u2192",j+1]); });
+  if((sl.go&&sl.go.length)||links.length) box.append(el("div",{class:"slide-go"},
+    links.map(([lab,n])=>{const b=el("button",{class:"go-btn ghost",type:"button",text:lab}); b.onclick=()=>go("slides",n); return b;}),
+    sl.go&&sl.go.length?el("span",{class:"go-lab",text:"Show in the app"}):null,
+    (sl.go||[]).map(([lab,r])=>{const b=el("button",{class:"go-btn",type:"button",text:fillTok(lab)+" \u2192"});
       b.onclick=()=>{location.hash="#/"+fillTok(r);}; return b;})));
   const frag=[box];
   if(sl.notes&&!(opts&&opts.print)) frag.push(el("div",{class:"slide-notes"},el("b",{text:"Notes"}),fillTok(sl.notes)));
