@@ -1290,6 +1290,38 @@ function renderModel(){
     " has the lowest error ("+pct(shotBest.MAE,lmS.MAE)+" below linear regression). Summed to team-games, "+
     lab(teamBest.model).toLowerCase()+" wins. The season extension in Stage 8 predicts team totals, so it keeps "+
     lab(teamBest.model).toLowerCase()+"."}));
+    
+    // the five models compared: what each is, and how it was fit in R (Stage 8B)
+  const MODELS=[
+    ["pred_naive","Naive baseline",
+     "Predicts the average loss for every shot. The floor any real model has to beat.",
+     "pred_naive <- mean(train$loss_c)   # mean of the training games"],
+    ["pred_lm","Linear regression",
+     "Ordinary least squares on shot zone, contested twos and threes, and off-the-dribble twos and threes. Easy to read, but can predict below zero.",
+     "model_formula <- loss_c ~ zone5 + c2 + c3 + od2 + od3\nlm_model <- lm(model_formula, data = model_data)"],
+    ["pred_lm_clipped","Clipped linear",
+     "The same linear model with negative predictions set to zero, since a shot can't lose less than nothing.",
+     "pred_lm_clipped <- pmax(predict(lm_model, newdata), 0)"],
+    ["pred_rf","Random forest",
+     "500 decision trees, 2 candidate features per split, averaged. Picks up interactions the linear model can't, at the cost of interpretability.",
+     "rf_model <- randomForest::randomForest(\n  model_formula, data = model_data,\n  ntree = 500, mtry = 2, importance = TRUE)"],
+    ["pred_twopart","Two-part model",
+     "Step 1: logistic regression for whether a shot loses anything. Step 2: Gamma regression (log link) for how much, fit on losing shots only. Prediction = probability × size. Built for the spike of zeros.",
+     "# 1. does the shot lose anything?\nlogit_model <- glm(loss_occurs ~ zone5 + c2 + c3 + od2 + od3,\n  data = model_data, family = binomial)\n# 2. if so, how much? (losing shots only)\ngamma_model <- glm(model_formula, data = positive_data,\n  family = Gamma(link = \"log\"))\n# prediction = P(loss) x size\npred_twopart <- prob_loss * pred_magnitude"]
+  ];
+  const codeCss="margin:10px 0 0;padding:10px 12px;border-radius:8px;background:var(--surface-2);"+
+    "border:1px solid var(--line);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;"+
+    "white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)";
+  body.append(el("div",{class:"card"},
+    el("div",{class:"card-head"},el("h3",{text:"The five models"})),
+    el("div",{class:"card-body"},
+      el("p",{class:"note",style:"margin:0 0 12px",text:"Same five shot features for every model. Each is scored on games it never saw (leave-one-game-out), at the shot level and summed to team-games. Code from Stage 8B of the R Markdown."}),
+      el("div",{class:"tool-grid",style:"grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"},
+        MODELS.map(([k,name,txt,code])=>el("div",{class:"ex-card"+(k===teamBest.model?" alt":"")},
+          el("div",{class:"k",text:k===shotBest.model&&k===teamBest.model?"Best at both levels":k===shotBest.model?"Best per shot":k===teamBest.model?"Best per team-game · used in Stage 8":"Compared"}),
+          el("div",{class:"who",style:"font-size:17px",text:name}),
+          el("div",{class:"what",style:"margin-top:6px;line-height:1.5",text:txt}),
+          el("pre",{style:codeCss,text:code})))))));
 
   body.append(el("div",{class:"tiles"},
     tile("Shots modelled",M.n_shots.toLocaleString(),M.n_games+" games, left out one at a time"),
