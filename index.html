@@ -3195,43 +3195,97 @@ function vizShotValue(){
 }
 function vizHeat(){
   const Sh=D.sim&&D.sim.shots; if(!Sh||!Sh.sx) return null;
-  const B=3, F=FIBA, n=Sh.sx.length;   // 3 ft cells on the court
-  const cells=new Map();
-  for(let i=0;i<n;i++){ const x=Math.max(Sh.sx[i],F.BASE), y=Sh.sy[i]; if(Sh.sx[i]==null||y==null) continue;
-    const key=Math.floor(y/B)+","+Math.floor(x/B);
-    const c=cells.get(key)||{gy:Math.floor(y/B),gx:Math.floor(x/B),shots:0,mis:0,loss:0};
-    c.shots++; c.loss+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") c.mis++; cells.set(key,c); }
-  const all=[...cells.values()];
-  const wrap=el("div");
-  const draw=metric=>{
+  const F=FIBA, n=Sh.sx.length;
+  // zones, most lost value first; "all" shows the whole floor
+  const zl={}; for(let i=0;i<n;i++){ const z=Sh.zone[i]; zl[z]=(zl[z]||0)+(Sh.loss[i]||0); }
+  const zones=Object.keys(zl).sort((a,b)=>zl[b]-zl[a]);
+  const st={metric:"loss",zone:"all"};
+  const wrap=el("div"), info=el("div",{style:"font-size:13px;margin:8px 0 0;text-align:center;min-height:20px"});
+  const bin=B=>{ const cells=new Map();
+    for(let i=0;i<n;i++){ if(Sh.sx[i]==null||Sh.sy[i]==null) continue;
+      if(st.zone!=="all"&&Sh.zone[i]!==st.zone) continue;
+      const x=Math.max(Sh.sx[i],F.BASE), y=Sh.sy[i], key=Math.floor(y/B)+","+Math.floor(x/B);
+      const c=cells.get(key)||{gy:Math.floor(y/B),gx:Math.floor(x/B),shots:0,mis:0,loss:0};
+      c.shots++; c.loss+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") c.mis++; cells.set(key,c); }
+    return [...cells.values()]; };
+  const ALPHA=[.18,.34,.5,.68,.86];
+  const draw=()=>{
     wrap.innerHTML="";
-    const val=c=>metric==="loss"?c.loss:c.mis, vs=all.map(val).filter(v=>v>0).sort((a,b)=>a-b);
+    const B=st.zone==="all"?3:2, all=bin(B);    // finer squares inside one zone
+    const val=c=>st.metric==="loss"?c.loss:c.mis, vs=all.map(val).filter(v=>v>0).sort((a,b)=>a-b);
     const q=k=>vs[Math.min(vs.length-1,Math.floor(k*vs.length))];
-    const cuts=[q(.2),q(.4),q(.6),q(.8)], cls=v=>v<=0?-1:cuts.filter(c=>v>c).length;   // five classes by quintile
-    const ALPHA=[.18,.34,.5,.68,.86];
+    const cuts=[q(.2),q(.4),q(.6),q(.8)], cls=v=>v<=0||!vs.length?-1:cuts.filter(c=>v>c).length;
     const {svg,layer}=courtSVG(0);
-    svg.setAttribute("aria-label","Heat map of "+(metric==="loss"?"expected points lost":"misallocated shots")+" by court location");
-    all.forEach(c=>{ const k=cls(val(c)); if(k<0) return;
+    svg.setAttribute("aria-label","Heat map of "+(st.metric==="loss"?"expected points lost":"misallocated shots")+
+      (st.zone==="all"?" by court location":" within "+st.zone));
+    // in one zone, the floor outside it is greyed so the zone stands out
+    if(st.zone!=="all") layer.append(S("rect",{x:-F.HW,y:F.BASE,width:2*F.HW,height:-F.BASE,fill:"var(--surface)","fill-opacity":.45,"pointer-events":"none"}));
+    all.forEach(c=>{ const k=cls(val(c));
       const y0=Math.max(c.gx*B,F.BASE), h=c.gx*B+B-y0;
-      const r=S("rect",{x:c.gy*B+0.15,y:y0+0.15,width:B-0.3,height:Math.max(0.2,h-0.3),rx:0.5,
-        fill:"var(--bad)","fill-opacity":ALPHA[k],style:"cursor:default"});
+      const r=S("rect",{x:c.gy*B+0.12,y:y0+0.12,width:B-0.24,height:Math.max(0.2,h-0.24),rx:0.4,
+        fill:k<0?"var(--muted)":"var(--bad)","fill-opacity":k<0?.12:ALPHA[k]});
       r.addEventListener("mousemove",e=>showTip(e,"<b>"+c.shots+" shot"+(c.shots>1?"s":"")+"</b> here<br>"+
         c.mis+" misallocated<br>"+c.loss.toFixed(2)+" expected pts lost"));
       r.addEventListener("mouseleave",hideTip); layer.append(r); });
-    const lab=metric==="loss"?"Expected points lost":"Misallocated shots";
-    const fmt=v=>metric==="loss"?v.toFixed(2):String(Math.round(v));
+    // one zone: every misallocated shot as a dot; click one to watch it in the film room
+    if(st.zone!=="all") for(let i=0;i<n;i++){
+      if(Sh.zone[i]!==st.zone||Sh.regime[i]!=="Misallocation"||Sh.sx[i]==null) continue;
+      const nm=(D.sim.names||{})[Sh.pid[i]]||"Shooter", alt=(D.sim.names||{})[Sh.best_pid&&Sh.best_pid[i]]||"a teammate";
+      const d=S("circle",{cx:Sh.sy[i],cy:Math.max(Sh.sx[i],F.BASE+0.4),r:0.75,fill:"var(--ink)",stroke:"var(--surface)","stroke-width":0.3,style:"cursor:pointer"});
+      d.addEventListener("mousemove",e=>showTip(e,"<b>"+nm+"</b> · "+(Sh.outcome[i]?"made":"missed")+"<br>Better option: "+alt+
+        "<br>"+(Sh.loss[i]||0).toFixed(2)+" pts left<br><i>Click to open in the film room</i>"));
+      d.addEventListener("mouseleave",hideTip);
+      d.addEventListener("click",()=>{hideTip(); location.hash="#/sim/film/"+Sh.id[i];});
+      layer.append(d); }
+    // one zone: zoom the court to that zone's shots (drawn x = court y, drawn y = court x)
+    if(st.zone!=="all"){
+      let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+      for(let i=0;i<n;i++) if(Sh.zone[i]===st.zone&&Sh.sx[i]!=null){
+        x0=Math.min(x0,Sh.sy[i]); x1=Math.max(x1,Sh.sy[i]); y0=Math.min(y0,Sh.sx[i]); y1=Math.max(y1,Sh.sx[i]); }
+      const pad=3, cx=(x0+x1)/2, cy=(y0+y1)/2;
+      let w=Math.max(18,x1-x0+2*pad), h=Math.max(14,y1-y0+2*pad);
+      if(w/h>1.6) h=w/1.6; else if(h/w>1.2) w=h/1.2;           // keep a readable shape
+      const vx=Math.max(-F.HW-1,Math.min(cx-w/2,F.HW+1-w)), vy=Math.max(F.BASE-1.4,cy-h/2);
+      svg.setAttribute("viewBox",[vx,vy,w,h].map(v=>v.toFixed(2)).join(" "));
+      svg.querySelectorAll("circle[style*='pointer']").forEach(d=>d.setAttribute("r",Math.max(0.35,w/60).toFixed(2)));
+    }
+    const lab=st.metric==="loss"?"Expected points lost":"Misallocated shots";
     wrap.append(svg, el("div",{style:"display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px;justify-content:center"},
       el("span",{text:lab+":"}),
       ALPHA.map((a,i)=>el("span",{style:"display:inline-flex;align-items:center;gap:4px"},
         el("span",{style:"width:14px;height:14px;border-radius:3px;background:color-mix(in srgb, var(--bad) "+Math.round(a*100)+"%, transparent)"}),
-        i===0?"lowest":i===4?"highest":""))),
+        i===0?"lowest":i===4?"highest":"")),
+      st.zone!=="all"?el("span",{style:"display:inline-flex;align-items:center;gap:4px;margin-left:8px"},
+        el("span",{style:"width:9px;height:9px;border-radius:50%;background:var(--ink)"}),"misallocated shot"):null),
       el("p",{class:"note",style:"margin:6px 0 0;text-align:center",
-        text:"Each square is 3 × 3 ft. Darker = more "+(metric==="loss"?"value lost":"misallocations")+". Hover a square for counts."}));
+        text:st.zone==="all"?"Each square is 3 × 3 ft. Click a zone (above, or a row in the table) to look inside it.":
+          "Zoomed to this zone. Each square is 2 × 2 ft, shaded within the zone. Click a dot to watch that possession; click the zone again for the full floor."}));
+    // the summary line for the selected zone
+    let sh=0,mi=0,lo=0; for(let i=0;i<n;i++) if(st.zone==="all"||Sh.zone[i]===st.zone){ sh++; lo+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") mi++; }
+    const tot=Object.values(zl).reduce((a,b)=>a+b,0);
+    info.innerHTML=(st.zone==="all"?"<b>All zones</b>":"<b>"+st.zone+"</b>")+": "+sh.toLocaleString()+" shots · "+mi+" misallocated ("+pc(sh?mi/sh:0)+") · "+
+      lo.toFixed(1)+" pts lost"+(st.zone==="all"?"":" ("+pc(tot?lo/tot:0)+" of the total)");
+    // keep the zone table on the same slide in step: the selected row is outlined
+    document.querySelectorAll(".slide table tbody tr").forEach(tr=>{
+      const z=(tr.children[0]||{}).textContent; if(!zones.includes(z)) return;
+      tr.style.outline=z===st.zone?"2px solid var(--accent)":""; tr.style.outlineOffset="-2px"; });
   };
-  const sw=segOf([{k:"loss",label:"Points lost"},{k:"mis",label:"Misallocations"}],"loss",draw,"Heat map measure");
-  draw("loss");
+  const ms=segOf([{k:"loss",label:"Points lost"},{k:"mis",label:"Misallocations"}],"loss",k=>{st.metric=k;draw();},"Heat map measure");
+  const zs=segOf([{k:"all",label:"All"},...zones.map(z=>({k:z,label:z}))],"all",k=>{st.zone=k;draw();},"Zone");
+  zs.style.flexWrap="wrap";
+  const pick=z=>{ st.zone=st.zone===z?"all":z;
+    zs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===st.zone))); draw(); };
+  draw();
+  // rows of the zone table beside the map select that zone too (bound once the slide is on the page)
+  setTimeout(()=>document.querySelectorAll(".slide table tbody tr").forEach(tr=>{
+    const z=(tr.children[0]||{}).textContent; if(!zones.includes(z)) return;
+    tr.style.cursor="pointer"; tr.title="Show "+z+" on the heat map"; tr.onclick=()=>pick(z); }),0);
   return el("div",{class:"card"},el("div",{class:"card-head"},el("h3",{text:"Where on the floor the value is lost"})),
-    el("div",{class:"card-body"},el("div",{class:"sortbar",style:"margin:0 0 10px"},sw),wrap));
+    el("div",{class:"card-body"},
+      el("div",{class:"sortbar",style:"margin:0 0 8px"},ms),
+      el("div",{class:"sortbar",style:"margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"},
+        el("span",{style:"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600",text:"Zone"}),zs),
+      wrap,info));
 }
 // ---- range bar (season scenarios), dumbbell (train vs test), shot-clock lines
 const svgText=(x,y,t,o={})=>S("text",Object.assign({x,y,"font-size":12,fill:"var(--muted)"},o),t);
