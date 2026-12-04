@@ -1356,8 +1356,8 @@ function cmpTeamLayer(body,T){
   body.append(tapeCard(T,[
     {label:"Allocation loss / game",get:c=>c.t.loss_pg,fmt:n2,best:"min",note:"lower is better"},
     {label:"Points per attempt",get:ppa,fmt:n2,best:"max",note:"season shot quality"},
-    {label:"Win %",get:c=>winp(c.t),fmt:v=>pc(v),best:"max",note:"regular season"},
-    {label:"Misallocations / game",get:c=>c.t.trk?c.t.trk.flagged/c.t.trk.games:null,fmt:n1,best:"min",note:"tracked games only"}]));
+    {label:"Win %",get:c=>winp(c.t),fmt:v=>pc(v),best:"max",note:"regular season"}
+    ]));   // tracked-game counts left out: one or two games per team is too few for a headline
   body.append(hexCompareCard(T));
   const all=D.teams.map(t=>({t}));
   const three=t=>(t.zone_share.C3||0)+(t.zone_share.AB3||0);
@@ -1377,8 +1377,8 @@ function cmpPlayerLayer(body,P){
   body.append(tapeCard(P,[
     {label:"Points per shot",get:c=>c.p.value_wtd,fmt:n2,best:"max",note:"season, every zone"},
     {label:"Usage",get:c=>c.p.usage,fmt:n1,best:"max",note:"attempts per 100 possessions"},
-    {label:"Season attempts",get:c=>c.p.att,fmt:v=>Math.round(v).toLocaleString(),best:"max"},
-    {label:"Flagged as the shooter",get:c=>c.p.trk?c.p.trk.flagged:null,fmt:v=>String(Math.round(v)),best:"min",note:"tracked games only"}]));
+    {label:"Season attempts",get:c=>c.p.att,fmt:v=>Math.round(v).toLocaleString(),best:"max"}
+    ]));   // tracked-game counts left out: too few games for a headline
   body.append(hexCompareCard(P));
   body.append(percentileCard(P,[
     {label:"Points per shot",get:c=>c.p.value_wtd,fmt:n2,pool:pool.map(p=>p.value_wtd)},
