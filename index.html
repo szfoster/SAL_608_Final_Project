@@ -418,6 +418,8 @@ tbody td{border-bottom:1px solid var(--line)}
 .tool-card b{display:block;font-size:15px;margin-bottom:4px}
 .tool-card span{font-size:13px;color:var(--muted);line-height:1.45}
 .tbl-best td{font-weight:600}
+button.linkish{font:inherit;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:left;font-weight:550}
+button.linkish:hover{text-decoration:underline}
 .slide .slide-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 @media (max-width:860px){.slide .slide-row{grid-template-columns:minmax(0,1fr)}}
 .slide .slide-row th,.slide .slide-row td{padding-left:7px;padding-right:7px}
@@ -2728,9 +2730,121 @@ function renderTeam(id){
     el("div",{class:"card-body"},
       el("p",{class:"note",style:"margin:0 0 12px",
         html:"Expected points per attempt from each zone, shrunk toward the league rate where a "+
-             "player's sample is thin. Darker cells are worth more. Click a column to sort."}),
-      rosterTable(ps)));
-  body.append(tbl);
+             "player's sample is thin. Darker cells are worth more. Click a column to sort, or a player's name for his shot chart."}),
+      rosterTable(ps,pid=>chart.pick(pid))));
+  // the shot chart sits under the roster; clicking a player's name loads his chart
+  const chart=shotChartCard(t,ps);
+  body.append(tbl,chart);
+}
+/* --------------------------------------------------- team & player shot chart */
+// Zones are the season aggregates (every game); dots are the tracked games only.
+function shotChartCard(t,ps){
+  const F=FIBA, H=F.HOOP_X, a3=Math.asin(F.CORNER/F.R3), MEET=H+F.R3*Math.cos(a3);
+  const LP=D.league.zone_price||{}, Sh=D.sim&&D.sim.shots, N=(D.sim&&D.sim.names)||{};
+  const st={pid:null,mode:"freq",dots:true};
+  const head=el("h3",{}), courtBox=el("div"), side=el("div");
+  // season numbers for the team (roster sum) or one player
+  const zoneStats=()=>{
+    const out={}; let tot=0;
+    ZONES.forEach(z=>{ let a=0,v=0;
+      (st.pid?ps.filter(p=>p.pid===st.pid):ps).forEach(p=>{const c=p.zones[z.key]; if(c&&c.att>0){a+=c.att; v+=c.att*c.value;}});
+      out[z.key]={att:a,value:a?v/a:null}; tot+=a; });
+    ZONES.forEach(z=>out[z.key].share=tot?out[z.key].att/tot:0);
+    return {z:out,tot};
+  };
+  const regions=()=>{
+    const three=[[-F.CORNER,F.BASE],[-F.CORNER,MEET],...arcPts(0,H,F.R3,-a3,a3),[F.CORNER,MEET],[F.CORNER,F.BASE]];
+    const ra=[[-F.RA_R,F.BB_X],[-F.RA_R,H],...arcPts(0,H,F.RA_R,-Math.PI/2,Math.PI/2),[F.RA_R,H],[F.RA_R,F.BB_X]];
+    const rect=pathD([[-F.HW,F.BASE],[F.HW,F.BASE],[F.HW,0],[-F.HW,0]])+" Z";
+    const c3=pathD([[-F.HW,F.BASE],[-F.CORNER,F.BASE],[-F.CORNER,MEET],[-F.HW,MEET]])+" Z "+
+             pathD([[F.CORNER,F.BASE],[F.HW,F.BASE],[F.HW,MEET],[F.CORNER,MEET]])+" Z";
+    const arc=pathD(three)+" Z", lane=pathD([[-F.LANE_W,F.BASE],[F.LANE_W,F.BASE],[F.LANE_W,F.FT_X],[-F.LANE_W,F.FT_X]])+" Z", rim=pathD(ra)+" Z";
+    return [["AB3",rect+" "+c3+" "+arc,[[0,H+F.R3+5.5]]],
+      ["C3",c3,[[-(F.HW+F.CORNER)/2,F.BASE+7],[(F.HW+F.CORNER)/2,F.BASE+7]]],
+      ["Mid",arc+" "+lane,[[-(F.LANE_W+F.CORNER)/2,H+4],[0,H+F.R3-3]]],
+      ["Paint",lane+" "+rim,[[0,F.FT_X-3.2]]],
+      ["RA",rim,[[0,H+2.6]]]];
+  };
+  const draw=()=>{
+    const {z,tot}=zoneStats(), p=st.pid?ps.find(x=>x.pid===st.pid):null;
+    head.textContent="Shot chart — "+(p?p.name:t.name+" (whole roster)");
+    const {svg,layer}=courtSVG(0);
+    svg.setAttribute("aria-label","Shot chart by zone for "+(p?p.name:t.name));
+    const maxS=Math.max(...ZONES.map(q=>z[q.key].share),0.01);
+    let labelQ=[];
+    regions().forEach(([k,d,labs])=>{
+      const q=z[k], zl=ZONES.find(x=>x.key===k), diff=q.value!=null&&LP[k]!=null?q.value-LP[k]:null;
+      let fill="var(--muted)", op=.06;
+      if(st.mode==="freq"&&q.att>0){ fill="var(--accent)"; op=.08+.5*q.share/maxS; }
+      if(st.mode==="eff"&&diff!=null){ fill=diff>=0?"var(--ok)":"var(--bad)"; op=.08+.5*Math.min(1,Math.abs(diff)/0.2); }
+      const r=S("path",{d,fill,"fill-opacity":op,"fill-rule":"evenodd",stroke:"none"});
+      r.addEventListener("mousemove",e=>showTip(e,"<b>"+zl.label+"</b><br>"+q.att.toLocaleString()+" attempts · "+pc(q.share)+" of shots"+
+        (q.value!=null?"<br>"+n2(q.value)+" pts per attempt (league "+n2(LP[k])+")":"")+
+        (diff!=null?"<br>"+(diff>=0?"+":"")+diff.toFixed(2)+" vs league":"")));
+      r.addEventListener("mouseleave",hideTip);
+      layer.append(r);
+      labs.forEach(([x,y])=>labelQ.push([k,q,diff,x,y]));
+    });
+    // zone labels go on last, over the dots, on a halo so they stay readable
+    const drawLabels=()=>labelQ.forEach(([k,q,diff,x,y])=>{
+        const big=st.mode==="freq"?pc(q.share).replace(".0%","%"):(diff==null?"–":(diff>=0?"+":"")+diff.toFixed(2));
+        const small=st.mode==="freq"?(q.value!=null?n2(q.value)+" pts":""):(q.value!=null?n2(q.value)+" pts":"no attempts");
+        const halo={stroke:"var(--surface)","stroke-width":0.45,"paint-order":"stroke","stroke-linejoin":"round","pointer-events":"none"};
+        if(k==="C3"){
+          layer.append(S("text",Object.assign({x:0,y:0,"text-anchor":"middle","font-size":1.25,"font-weight":700,fill:"var(--ink)",
+            transform:"translate("+(x+0.45)+","+y+") rotate(-90)"},halo),big+(small?" \u00B7 "+small:"")));
+        } else {
+          layer.append(S("text",Object.assign({x,y,"text-anchor":"middle","font-size":1.9,"font-weight":700,fill:"var(--ink)"},halo),big),
+            S("text",Object.assign({x,y:y+2.1,"text-anchor":"middle","font-size":1.25,fill:"var(--ink)"},halo),small));
+        }
+    });
+    // tracked shots: filled = made, hollow = missed, red ring = misallocated; click to watch
+    let nT=0; const games=new Set();
+    if(st.dots&&Sh) for(let i=0;i<Sh.id.length;i++){
+      if(Sh.team[i]!==t.id||(st.pid&&String(Sh.pid[i])!==String(st.pid))||Sh.sx[i]==null) continue;
+      nT++; games.add(Sh.game[i]);
+      const mis=Sh.regime[i]==="Misallocation", made=!!Sh.outcome[i];
+      const d=S("circle",{cx:Sh.sy[i],cy:Math.max(Sh.sx[i],F.BASE+0.5),r:0.5,
+        fill:made?"var(--ink)":"var(--surface)",stroke:mis?"var(--bad)":"var(--ink)","stroke-width":mis?0.42:0.22,style:"cursor:pointer"});
+      d.addEventListener("mousemove",e=>showTip(e,"<b>"+(N[Sh.pid[i]]||"Shooter")+"</b> · "+(made?"made":"missed")+"<br>"+Sh.zone[i]+
+        (mis?"<br><b>Misallocated</b>: "+(N[Sh.best_pid&&Sh.best_pid[i]]||"a teammate")+" was the better option":"")+
+        "<br><i>Click to open in the film room</i>"));
+      d.addEventListener("mouseleave",hideTip);
+      d.addEventListener("click",()=>{hideTip(); location.hash="#/sim/film/"+Sh.id[i];});
+      layer.append(d);
+    }
+    drawLabels();
+    courtBox.innerHTML=""; courtBox.append(svg);
+    // side panel: the numbers behind the picture
+    side.innerHTML="";
+    side.append(el("div",{class:"tiles",style:"grid-template-columns:1fr 1fr;margin-bottom:10px"},
+      tile("Season attempts",tot.toLocaleString(),p?p.type+" · usage "+n1(p.usage):ps.length+" players"),
+      tile("Pts per attempt",(()=>{let a=0,v=0;ZONES.forEach(q=>{if(z[q.key].value!=null){a+=z[q.key].att;v+=z[q.key].att*z[q.key].value;}});return a?n2(v/a):"–";})(),
+        "shot-quality average")));
+    const lg=el("div",{style:"font-size:12.5px;color:var(--muted);line-height:1.6"});
+    lg.innerHTML=(st.mode==="freq"?"Darker zone = larger share of shots. Big number: share; small: points per attempt.":
+        "Green = better than the league in that zone, red = worse; darker = bigger gap. Big number: points per attempt above or below the league.")+
+      (st.dots?"<br><br><b>Dots</b>: the "+nT+" tracked shot"+(nT===1?"":"s")+(games.size?" from "+games.size+" game"+(games.size>1?"s":""):"")+
+        ". Filled = made, hollow = missed, red ring = misallocated. Click a dot to watch it.":"")+
+      (st.dots&&!nT?"<br>No tracked shots for "+(p?"this player":"this team")+".":"")+
+      "<br><br>Zones use every season game; dots only the tracked games.";
+    side.append(lg);
+  };
+  // controls: player picker, measure, dots
+  const sel=el("select",{"aria-label":"Player",style:"font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%"},
+    el("option",{value:"",text:"Whole roster"}), ps.map(p=>el("option",{value:p.pid,text:p.name+" ("+p.att+" att)"})));
+  sel.onchange=()=>{st.pid=sel.value||null; draw();};
+  const ms=segOf([{k:"freq",label:"Where they shoot"},{k:"eff",label:"How well vs league"}],"freq",k=>{st.mode=k;draw();},"Shot chart measure");
+  const cb=el("input",{type:"checkbox"}); cb.checked=true; cb.onchange=()=>{st.dots=cb.checked;draw();};
+  const card=el("div",{class:"card",id:"shot-chart",style:"margin-top:16px"},
+    el("div",{class:"card-head"},head),
+    el("div",{class:"card-body"},
+      el("div",{style:"display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"},sel,ms,
+        el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer"},cb,"Tracked shots")),
+      el("div",{class:"grid-2 lean-left",style:"align-items:start;margin-bottom:0"},courtBox,side)));
+  card.pick=pid=>{ st.pid=pid; sel.value=pid||""; draw(); card.scrollIntoView({behavior:"smooth",block:"start"}); };
+  draw();
+  return card;
 }
 function ord(n){return n+(["th","st","nd","rd"][(n%100-20)%10]||["th","st","nd","rd"][n%100]||"th");}
 function tile(k,v,note){
@@ -2819,7 +2933,7 @@ function mixCard(t){
 }
 
 /* --------------------------------------------------- roster table */
-function rosterTable(ps){
+function rosterTable(ps,onPick){
   const cols=[
     {k:"name", label:"Player", t:"s"},
     {k:"type", label:"Type",   t:"s"},
@@ -2886,6 +3000,10 @@ function rosterTable(ps){
             td.onmouseleave=hideTip;
           }
           tr.append(td);
+        } else if(col.k==="name"&&onPick){
+          const b=el("button",{type:"button",class:"linkish",text:p.name,title:"Show "+p.name+"'s shot chart"});
+          b.onclick=()=>onPick(p.pid);
+          tr.append(el("td",{},b));
         } else if(col.k==="type"){
           tr.append(el("td",{},el("span",{class:"tag",text:p.type})));
         } else {
