@@ -12,6 +12,7 @@
   --accent:#1668A8; --accent-soft:#EEF4FA; --accent-line:#C4DAEC;
   --warn-bg:#FDF4E6; --warn-line:#E7C98A; --warn-ink:#7A5312;
   --s1:#EEF4FA; --s2:#D5E5F2; --s3:#B4D0E8; --s4:#8CB7DA; --s5:#5E98C6;
+  --cold:#2B67AB; --cold-2:#7EA8D8; --par:#D6D1C7; --hot-2:#EE925F; --hot:#C2421B; --heat-ink:#fff;
   --radius:10px;
   --serif:ui-serif,Georgia,"Iowan Old Style","Times New Roman",serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -33,6 +34,7 @@
     --accent:#4E9BDC; --accent-soft:#1A2733; --accent-line:#2D4458;
     --warn-bg:#2A2416; --warn-line:#5C4A1E; --warn-ink:#E3C480;
     --s1:#1D2A36; --s2:#22394B; --s3:#2A4C66; --s4:#345F82; --s5:#4178A3;
+    --cold:#9CC7F5; --cold-2:#3F7CC0; --par:#5E5B55; --hot-2:#C8622F; --hot:#F9AD7E; --heat-ink:#1B1D22;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.7);
     --k1:#5BA3DE; --k2:#DE7A2E; --k3:#2FA87C;
     --rg-mis:#E0607A; --rg-close:#B9963E; --rg-forced:#4F9BDC; --rg-good:#59626D;
@@ -47,6 +49,7 @@
   --accent:#4E9BDC; --accent-soft:#1A2733; --accent-line:#2D4458;
   --warn-bg:#2A2416; --warn-line:#5C4A1E; --warn-ink:#E3C480;
   --s1:#1D2A36; --s2:#22394B; --s3:#2A4C66; --s4:#345F82; --s5:#4178A3;
+    --cold:#9CC7F5; --cold-2:#3F7CC0; --par:#5E5B55; --hot-2:#C8622F; --hot:#F9AD7E; --heat-ink:#1B1D22;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -16px rgba(0,0,0,.7);
   --k1:#5BA3DE; --k2:#DE7A2E; --k3:#2FA87C;
   --rg-mis:#E0607A; --rg-close:#B9963E; --rg-forced:#4F9BDC; --rg-good:#59626D;
@@ -418,6 +421,9 @@ tbody td{border-bottom:1px solid var(--line)}
 .tool-card b{display:block;font-size:15px;margin-bottom:4px}
 .tool-card span{font-size:13px;color:var(--muted);line-height:1.45}
 .tbl-best td{font-weight:600}
+.zone-tbl{width:100%}
+.zone-tbl th,.zone-tbl td{padding:7px 6px;font-size:13px}
+.zone-tbl .pill{display:inline-block;min-width:46px;text-align:center}
 button.linkish{font:inherit;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:left;font-weight:550}
 button.linkish:hover{text-decoration:underline}
 .slide .slide-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
@@ -2737,111 +2743,110 @@ function renderTeam(id){
   body.append(tbl,chart);
 }
 /* --------------------------------------------------- team & player shot chart */
-// Zones are the season aggregates (every game); dots are the tracked games only.
+// Hexagons: size = how often they shoot from that spot (tracked games),
+// colour = that zone's season efficiency against the league (every game), or
+// value lost on those shots. The zone table beside it carries the numbers.
+const SEASON_ZONE={"Restricted area":"RA","Lane":"Paint","Mid-range":"Mid","Corner 3":"C3","Wing 3":"AB3","Top 3":"AB3"};
 function shotChartCard(t,ps){
-  const F=FIBA, H=F.HOOP_X, a3=Math.asin(F.CORNER/F.R3), MEET=H+F.R3*Math.cos(a3);
-  const LP=D.league.zone_price||{}, Sh=D.sim&&D.sim.shots, N=(D.sim&&D.sim.names)||{};
-  const st={pid:null,mode:"freq",dots:true};
-  const head=el("h3",{}), courtBox=el("div"), side=el("div");
-  // season numbers for the team (roster sum) or one player
-  const zoneStats=()=>{
+  const F=FIBA, LP=D.league.zone_price||{}, Sh=D.sim&&D.sim.shots, N=(D.sim&&D.sim.names)||{};
+  const st={pid:null};
+  const head=el("h3",{}), courtBox=el("div"), side=el("div"), keyBox=el("div");
+  const seasonZones=()=>{
     const out={}; let tot=0;
     ZONES.forEach(z=>{ let a=0,v=0;
       (st.pid?ps.filter(p=>p.pid===st.pid):ps).forEach(p=>{const c=p.zones[z.key]; if(c&&c.att>0){a+=c.att; v+=c.att*c.value;}});
       out[z.key]={att:a,value:a?v/a:null}; tot+=a; });
-    ZONES.forEach(z=>out[z.key].share=tot?out[z.key].att/tot:0);
+    ZONES.forEach(z=>{ const q=out[z.key]; q.share=tot?q.att/tot:0; q.diff=q.value!=null&&LP[z.key]!=null?q.value-LP[z.key]:null; });
     return {z:out,tot};
   };
-  const regions=()=>{
-    const three=[[-F.CORNER,F.BASE],[-F.CORNER,MEET],...arcPts(0,H,F.R3,-a3,a3),[F.CORNER,MEET],[F.CORNER,F.BASE]];
-    const ra=[[-F.RA_R,F.BB_X],[-F.RA_R,H],...arcPts(0,H,F.RA_R,-Math.PI/2,Math.PI/2),[F.RA_R,H],[F.RA_R,F.BB_X]];
-    const rect=pathD([[-F.HW,F.BASE],[F.HW,F.BASE],[F.HW,0],[-F.HW,0]])+" Z";
-    const c3=pathD([[-F.HW,F.BASE],[-F.CORNER,F.BASE],[-F.CORNER,MEET],[-F.HW,MEET]])+" Z "+
-             pathD([[F.CORNER,F.BASE],[F.HW,F.BASE],[F.HW,MEET],[F.CORNER,MEET]])+" Z";
-    const arc=pathD(three)+" Z", lane=pathD([[-F.LANE_W,F.BASE],[F.LANE_W,F.BASE],[F.LANE_W,F.FT_X],[-F.LANE_W,F.FT_X]])+" Z", rim=pathD(ra)+" Z";
-    return [["AB3",rect+" "+c3+" "+arc,[[0,H+F.R3+5.5]]],
-      ["C3",c3,[[-(F.HW+F.CORNER)/2,F.BASE+7],[(F.HW+F.CORNER)/2,F.BASE+7]]],
-      ["Mid",arc+" "+lane,[[-(F.LANE_W+F.CORNER)/2,H+4],[0,H+F.R3-3]]],
-      ["Paint",lane+" "+rim,[[0,F.FT_X-3.2]]],
-      ["RA",rim,[[0,H+2.6]]]];
-  };
+  // hot / cold: blue = colder than the league in that zone, grey = at par, orange = hotter.
+  // Five fixed steps, so the same colour always means the same gap.
+  const effStep=d=>d==null?null:d<=-0.06?0:d<=-0.02?1:d<0.02?2:d<0.06?3:4;
+  const EFF=["var(--cold)","var(--cold-2)","var(--par)","var(--hot-2)","var(--hot)"];
+  const effCol=d=>{const k=effStep(d); return k==null?"var(--line)":EFF[k];};
+  const effInk=d=>{const k=effStep(d); return k===0||k===4?"var(--heat-ink)":"var(--ink)";};
+  const R=1.55, SQ=Math.sqrt(3);   // hex radius in feet, pointy-top
+  const hexPts=(cx,cy,r)=>[...Array(6)].map((_,k)=>{const a=Math.PI/180*(60*k-30);return [cx+r*Math.cos(a),cy+r*Math.sin(a)];});
   const draw=()=>{
-    const {z,tot}=zoneStats(), p=st.pid?ps.find(x=>x.pid===st.pid):null;
-    head.textContent="Shot chart — "+(p?p.name:t.name+" (whole roster)");
-    const {svg,layer}=courtSVG(0);
-    svg.setAttribute("aria-label","Shot chart by zone for "+(p?p.name:t.name));
-    const maxS=Math.max(...ZONES.map(q=>z[q.key].share),0.01);
-    let labelQ=[];
-    regions().forEach(([k,d,labs])=>{
-      const q=z[k], zl=ZONES.find(x=>x.key===k), diff=q.value!=null&&LP[k]!=null?q.value-LP[k]:null;
-      let fill="var(--muted)", op=.06;
-      if(st.mode==="freq"&&q.att>0){ fill="var(--accent)"; op=.08+.5*q.share/maxS; }
-      if(st.mode==="eff"&&diff!=null){ fill=diff>=0?"var(--ok)":"var(--bad)"; op=.08+.5*Math.min(1,Math.abs(diff)/0.2); }
-      const r=S("path",{d,fill,"fill-opacity":op,"fill-rule":"evenodd",stroke:"none"});
-      r.addEventListener("mousemove",e=>showTip(e,"<b>"+zl.label+"</b><br>"+q.att.toLocaleString()+" attempts · "+pc(q.share)+" of shots"+
-        (q.value!=null?"<br>"+n2(q.value)+" pts per attempt (league "+n2(LP[k])+")":"")+
-        (diff!=null?"<br>"+(diff>=0?"+":"")+diff.toFixed(2)+" vs league":"")));
-      r.addEventListener("mouseleave",hideTip);
-      layer.append(r);
-      labs.forEach(([x,y])=>labelQ.push([k,q,diff,x,y]));
-    });
-    // zone labels go on last, over the dots, on a halo so they stay readable
-    const drawLabels=()=>labelQ.forEach(([k,q,diff,x,y])=>{
-        const big=st.mode==="freq"?pc(q.share).replace(".0%","%"):(diff==null?"–":(diff>=0?"+":"")+diff.toFixed(2));
-        const small=st.mode==="freq"?(q.value!=null?n2(q.value)+" pts":""):(q.value!=null?n2(q.value)+" pts":"no attempts");
-        const halo={stroke:"var(--surface)","stroke-width":0.45,"paint-order":"stroke","stroke-linejoin":"round","pointer-events":"none"};
-        if(k==="C3"){
-          layer.append(S("text",Object.assign({x:0,y:0,"text-anchor":"middle","font-size":1.25,"font-weight":700,fill:"var(--ink)",
-            transform:"translate("+(x+0.45)+","+y+") rotate(-90)"},halo),big+(small?" \u00B7 "+small:"")));
-        } else {
-          layer.append(S("text",Object.assign({x,y,"text-anchor":"middle","font-size":1.9,"font-weight":700,fill:"var(--ink)"},halo),big),
-            S("text",Object.assign({x,y:y+2.1,"text-anchor":"middle","font-size":1.25,fill:"var(--ink)"},halo),small));
-        }
-    });
-    // tracked shots: filled = made, hollow = missed, red ring = misallocated; click to watch
-    let nT=0; const games=new Set();
-    if(st.dots&&Sh) for(let i=0;i<Sh.id.length;i++){
+    const {z,tot}=seasonZones(), p=st.pid?ps.find(x=>x.pid===st.pid):null;
+    head.textContent="Shot chart — "+(p?p.name:t.name);
+    // bin the tracked shots into hexes
+    const bins=new Map(); let nT=0; const games=new Set();
+    if(Sh) for(let i=0;i<Sh.id.length;i++){
       if(Sh.team[i]!==t.id||(st.pid&&String(Sh.pid[i])!==String(st.pid))||Sh.sx[i]==null) continue;
       nT++; games.add(Sh.game[i]);
-      const mis=Sh.regime[i]==="Misallocation", made=!!Sh.outcome[i];
-      const d=S("circle",{cx:Sh.sy[i],cy:Math.max(Sh.sx[i],F.BASE+0.5),r:0.5,
-        fill:made?"var(--ink)":"var(--surface)",stroke:mis?"var(--bad)":"var(--ink)","stroke-width":mis?0.42:0.22,style:"cursor:pointer"});
-      d.addEventListener("mousemove",e=>showTip(e,"<b>"+(N[Sh.pid[i]]||"Shooter")+"</b> · "+(made?"made":"missed")+"<br>"+Sh.zone[i]+
-        (mis?"<br><b>Misallocated</b>: "+(N[Sh.best_pid&&Sh.best_pid[i]]||"a teammate")+" was the better option":"")+
-        "<br><i>Click to open in the film room</i>"));
-      d.addEventListener("mouseleave",hideTip);
-      d.addEventListener("click",()=>{hideTip(); location.hash="#/sim/film/"+Sh.id[i];});
-      layer.append(d);
+      const x=Sh.sy[i], y=Math.max(Sh.sx[i],F.BASE);
+      let q=(SQ/3*x-y/3)/R, r=(2/3*y)/R, s=-q-r, rq=Math.round(q), rr=Math.round(r), rs=Math.round(s);
+      const dq=Math.abs(rq-q), dr=Math.abs(rr-r), ds=Math.abs(rs-s);
+      if(dq>dr&&dq>ds) rq=-rr-rs; else if(dr>ds) rr=-rq-rs;
+      const key=rq+","+rr, b=bins.get(key)||{cx:R*SQ*(rq+rr/2),cy:R*1.5*rr,n:0,loss:0,mis:0,made:0,zones:{},ids:[]};
+      b.n++; b.loss+=Sh.loss[i]||0; if(Sh.regime[i]==="Misallocation") b.mis++; if(Sh.outcome[i]) b.made++;
+      b.zones[Sh.zone[i]]=(b.zones[Sh.zone[i]]||0)+1; b.ids.push(i); bins.set(key,b);
     }
-    drawLabels();
-    courtBox.innerHTML=""; courtBox.append(svg);
-    // side panel: the numbers behind the picture
+    const all=[...bins.values()], maxN=Math.max(1,...all.map(b=>b.n));
+    const {svg,layer}=courtSVG(0);
+    const top=F.BASE-1.2, h=32;   // crop to the scoring area: baseline to ~30 ft out
+    svg.setAttribute("viewBox",`${-F.HW-0.6} ${top} ${2*F.HW+1.2} ${h}`);
+    svg.setAttribute("aria-label","Hexagon shot chart for "+(p?p.name:t.name));
+    all.sort((a,b)=>a.n-b.n).forEach(b=>{
+      const zn=Object.entries(b.zones).sort((x,y)=>y[1]-x[1])[0][0], sk=SEASON_ZONE[zn], zq=z[sk]||{};
+      const rr=R*(0.38+0.6*Math.sqrt(b.n/maxN));
+      const hx=S("path",{d:pathD(hexPts(b.cx,b.cy,rr))+" Z",fill:effCol(zq.diff),
+        stroke:b.mis?"var(--ink)":"var(--surface)","stroke-width":b.mis?0.42:0.18,style:"cursor:pointer"});
+      hx.addEventListener("mousemove",e=>showTip(e,"<b>"+b.n+" tracked shot"+(b.n>1?"s":"")+"</b> · "+zn+
+        "<br>"+b.made+" made · "+b.mis+" misallocated · "+b.loss.toFixed(2)+" pts lost"+
+        (zq.value!=null?"<br>Season, "+(ZONES.find(x=>x.key===sk)||{}).label+": "+n2(zq.value)+" pts/att ("+(zq.diff>=0?"+":"")+zq.diff.toFixed(2)+" vs league)":"")+
+        "<br><i>Click to watch "+(b.ids.length>1?"the biggest-loss one":"it")+" in the film room</i>"));
+      hx.addEventListener("mouseleave",hideTip);
+      hx.addEventListener("click",()=>{ hideTip(); const i=b.ids.sort((x,y)=>(Sh.loss[y]||0)-(Sh.loss[x]||0))[0]; location.hash="#/sim/film/"+Sh.id[i]; });
+      layer.append(hx);
+    });
+    courtBox.innerHTML="";
+    courtBox.append(svg);
+    if(!nT) courtBox.append(el("p",{class:"note",style:"text-align:center;margin:8px 0 0",
+      text:(p?"This player has":"This team has")+" no tracked shots, so the court is empty. The zone table uses the full season."}));
+    // key under the court
+    keyBox.innerHTML="";
+    const sw=c=>el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;background:"+c});
+    const sizes=el("span",{style:"display:inline-flex;align-items:flex-end;gap:3px"},[0.45,0.7,1].map(k=>el("span",{style:"display:inline-block;background:var(--muted);opacity:.6;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);width:"+(16*k).toFixed(0)+"px;height:"+(14*k).toFixed(0)+"px"})));
+    keyBox.append(el("div",{style:"display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;font-size:12px;color:var(--muted);margin-top:8px"},
+      el("span",{style:"display:inline-flex;gap:6px;align-items:center"},sizes,"more shots from that spot"),
+      el("span",{style:"display:inline-flex;gap:4px;align-items:center"},"colder",EFF.map(sw),"hotter than league"),
+      el("span",{style:"display:inline-flex;gap:6px;align-items:center"},
+        el("span",{style:"display:inline-block;width:13px;height:13px;border-radius:3px;border:2px solid var(--ink)"}),"a misallocated shot came from here")),
+      el("p",{class:"note",style:"text-align:center;margin:6px 0 0",
+        text:nT?"Size: "+nT+" tracked shot"+(nT>1?"s":"")+" from "+games.size+" game"+(games.size>1?"s":"")+". Colour: the zone's points per attempt over every season game, against the league. Click a hexagon to watch the play.":""}));
+    // side: two tiles and the zone table
     side.innerHTML="";
-    side.append(el("div",{class:"tiles",style:"grid-template-columns:1fr 1fr;margin-bottom:10px"},
+    let a=0,v=0; ZONES.forEach(q=>{if(z[q.key].value!=null){a+=z[q.key].att;v+=z[q.key].att*z[q.key].value;}});
+    side.append(el("div",{class:"tiles",style:"grid-template-columns:1fr 1fr;margin-bottom:12px"},
       tile("Season attempts",tot.toLocaleString(),p?p.type+" · usage "+n1(p.usage):ps.length+" players"),
-      tile("Pts per attempt",(()=>{let a=0,v=0;ZONES.forEach(q=>{if(z[q.key].value!=null){a+=z[q.key].att;v+=z[q.key].att*z[q.key].value;}});return a?n2(v/a):"–";})(),
-        "shot-quality average")));
-    const lg=el("div",{style:"font-size:12.5px;color:var(--muted);line-height:1.6"});
-    lg.innerHTML=(st.mode==="freq"?"Darker zone = larger share of shots. Big number: share; small: points per attempt.":
-        "Green = better than the league in that zone, red = worse; darker = bigger gap. Big number: points per attempt above or below the league.")+
-      (st.dots?"<br><br><b>Dots</b>: the "+nT+" tracked shot"+(nT===1?"":"s")+(games.size?" from "+games.size+" game"+(games.size>1?"s":""):"")+
-        ". Filled = made, hollow = missed, red ring = misallocated. Click a dot to watch it.":"")+
-      (st.dots&&!nT?"<br>No tracked shots for "+(p?"this player":"this team")+".":"")+
-      "<br><br>Zones use every season game; dots only the tracked games.";
-    side.append(lg);
+      tile("Pts per attempt",a?n2(v/a):"–","league average on the same shots: "+n2(ZONES.reduce((s,q)=>s+(LP[q.key]||0)*z[q.key].share,0)))));
+    const maxSh=Math.max(...ZONES.map(q=>z[q.key].share),0.01);
+    const tb=el("table",{class:"zone-tbl"},
+      el("thead",{},el("tr",{},el("th",{style:"text-align:left",text:"Zone"}),el("th",{style:"text-align:left",text:"Share of shots"}),
+        el("th",{text:"Pts / att"}),el("th",{text:"vs league"}))),
+      el("tbody",{},ZONES.map(q=>{ const c=z[q.key];
+        return el("tr",{},el("td",{style:"text-align:left",text:q.label}),
+          el("td",{style:"text-align:left"},el("div",{style:"display:flex;align-items:center;gap:8px"},
+            el("div",{style:"flex:1;height:8px;border-radius:4px;background:var(--surface-2);min-width:50px"},
+              el("div",{style:"height:100%;border-radius:4px;background:var(--accent);width:"+(100*c.share/maxSh).toFixed(1)+"%"})),
+            el("span",{class:"num",style:"min-width:38px;text-align:right",text:pc(c.share)}))),
+          el("td",{class:"num",text:c.value!=null?n2(c.value):"–"}),
+          el("td",{class:"num"},c.diff==null?"–":el("span",{class:"pill",style:"background:"+effCol(c.diff)+";color:"+effInk(c.diff),
+            text:(c.diff>=0?"+":"")+c.diff.toFixed(2)})));})));
+    side.append(el("div",{class:"table-wrap"},tb),
+      el("p",{class:"note",style:"margin:8px 0 0",text:"Season aggregates, every game. “vs league” is points per attempt above or below the league in that zone, on the same hot/cold scale as the hexagons."}));
   };
-  // controls: player picker, measure, dots
   const sel=el("select",{"aria-label":"Player",style:"font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%"},
-    el("option",{value:"",text:"Whole roster"}), ps.map(p=>el("option",{value:p.pid,text:p.name+" ("+p.att+" att)"})));
+    el("option",{value:"",text:"Whole roster"}), ps.map(p=>el("option",{value:p.pid,text:p.name})));
   sel.onchange=()=>{st.pid=sel.value||null; draw();};
-  const ms=segOf([{k:"freq",label:"Where they shoot"},{k:"eff",label:"How well vs league"}],"freq",k=>{st.mode=k;draw();},"Shot chart measure");
-  const cb=el("input",{type:"checkbox"}); cb.checked=true; cb.onchange=()=>{st.dots=cb.checked;draw();};
   const card=el("div",{class:"card",id:"shot-chart",style:"margin-top:16px"},
     el("div",{class:"card-head"},head),
     el("div",{class:"card-body"},
-      el("div",{style:"display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"},sel,ms,
-        el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer"},cb,"Tracked shots")),
-      el("div",{class:"grid-2 lean-left",style:"align-items:start;margin-bottom:0"},courtBox,side)));
+      el("div",{style:"display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px"},sel),
+      el("div",{class:"grid-2",style:"align-items:start;margin-bottom:0;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)"},
+        el("div",{},courtBox,keyBox),side)));
   card.pick=pid=>{ st.pid=pid; sel.value=pid||""; draw(); card.scrollIntoView({behavior:"smooth",block:"start"}); };
   draw();
   return card;
