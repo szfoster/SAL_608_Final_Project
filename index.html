@@ -1363,7 +1363,7 @@ function renderModel(){
       card("Error per team-game",el("p",{class:"panel-cap",text:"The same predictions summed to each team's game, points per game."}),maePanel(M.team,"pts / team-game")))));
 
   // full metrics table with a level toggle
-  const mtWrap=el("div",{style:"margin:24px 0"});
+  const mtWrap=el("div",{style:"margin-top:24px;margin-bottom:48px"});
   const seg=el("span",{class:"seg",role:"group","aria-label":"Prediction level"},
     el("button",{type:"button","data-k":"shot","aria-pressed":"true",text:"Per shot"}),
     el("button",{type:"button","data-k":"team","aria-pressed":"false",text:"Per team-game"}));
