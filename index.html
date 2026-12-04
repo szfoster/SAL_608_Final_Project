@@ -421,6 +421,14 @@ tbody td{border-bottom:1px solid var(--line)}
 .tool-card b{display:block;font-size:15px;margin-bottom:4px}
 .tool-card span{font-size:13px;color:var(--muted);line-height:1.45}
 .tbl-best td{font-weight:600}
+.no-shots{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:24px;gap:8px}
+.no-shots > *{max-width:420px}
+.no-shots .ns-title{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:-.01em;color:var(--ink);
+  background:var(--surface);border:2px solid var(--ink);border-radius:12px;padding:10px 22px;box-shadow:var(--shadow)}
+.no-shots .ns-body{font-size:15.5px;font-weight:600;color:var(--ink);background:var(--surface);border-radius:8px;padding:6px 12px;line-height:1.45}
+.no-shots .ns-game{font-size:14px;color:var(--ink);background:var(--surface);border-radius:8px;padding:4px 12px}
+.no-shots .ns-foot{font-size:13px;color:var(--muted);background:var(--surface);border-radius:8px;padding:4px 12px}
 .zone-tbl{width:100%}
 .zone-tbl th,.zone-tbl td{padding:7px 6px;font-size:13px}
 .zone-tbl .pill{display:inline-block;min-width:46px;text-align:center}
@@ -2805,13 +2813,17 @@ function shotChartCard(t,ps){
     courtBox.innerHTML="";
     courtBox.append(svg);
     if(!nT){
+      // no shot locations: say so on the court itself, big, so it can't be missed
       const tg=[...new Set(Sh?Sh.game.filter((g,i)=>Sh.team[i]===t.id):[])].map(g=>(D.sim.games||[]).find(x=>String(x.id)===String(g))).filter(Boolean);
-      const gl=tg.map(g=>g.label+(g.date?" ("+g.date+")":"")).join("; ");
-      courtBox.append(el("div",{class:"note-box",style:"margin-top:10px"},
-        el("b",{text:"No hexagons: no tracked shots. "}),
-        p?(tg.length?p.name+" did not attempt a shot in "+t.name+"'s tracked game"+(tg.length>1?"s":"")+" ("+gl+").":t.name+" has no tracked games."):
-          t.name+" has no tracked games, so there are no shot locations.",
-        " The zone table beside the court uses every season game."));
+      const gl=tg.map(g=>g.label+(g.date?", "+g.date:"")).join("; ");
+      courtBox.style.position="relative";
+      svg.style.opacity=".35";
+      courtBox.append(el("div",{class:"no-shots",role:"status"},
+        el("div",{class:"ns-title",text:"No tracked shots"}),
+        el("div",{class:"ns-body",text:p?(tg.length?p.name+" did not attempt a shot in "+t.name+"\u2019s tracked game"+(tg.length>1?"s":"")+":":t.name+" has no tracked games."):
+          t.name+" has no tracked games, so there are no shot locations to plot."}),
+        p&&tg.length?el("div",{class:"ns-game",text:gl}):null,
+        el("div",{class:"ns-foot",text:"The zone table on the right still covers every season game."})));
     }
     // key under the court
     keyBox.innerHTML="";
