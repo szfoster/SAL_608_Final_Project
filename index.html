@@ -1417,7 +1417,7 @@ function renderModel(){
     el("td",{class:"num"+(c.p<0.05?" em":""),text:c.est.toFixed(4)}),el("td",{class:"num",text:c.se.toFixed(4)}),
     el("td",{class:"num",text:c.p<0.001?"<0.001":c.p.toFixed(3)})))));
   const imx=Math.max(...M.importance.map(i=>i.v));
-  body.append(el("div",{class:"grid-2"},
+    body.append(el("div",{class:"grid-2",style:"margin-top:24px"},
     card("Calibration against tracked results",el("div",{class:"sortbar",style:"margin:0 0 10px"},segC),calWrap,
       el("p",{class:"note",text:M.n_team_games+" team-games, each predicted by a model that never saw that game."})),
     el("div",{class:"stack"},
